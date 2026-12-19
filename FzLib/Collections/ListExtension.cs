@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -10,14 +10,21 @@ namespace FzLib.Collections
     /// </summary>
     public static class ListExtension
     {
-        private static readonly Random rng = new Random();
-
         /// <summary>
         /// 将列表分块处理
         /// </summary>
         /// <param name="batchSize">每块的大小</param>
         public static IEnumerable<List<T>> Batch<T>(this IList<T> list, int batchSize)
         {
+            if (list == null)
+            {
+                throw new ArgumentNullException(nameof(list));
+            }
+            if (batchSize <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(batchSize), "每块的大小必须大于0");
+            }
+
             for (int i = 0; i < list.Count; i += batchSize)
             {
                 yield return list.Slice(i, Math.Min(batchSize, list.Count - i));
@@ -127,7 +134,7 @@ namespace FzLib.Collections
             if (list.IsEmpty()) return;
             for (int i = list.Count - 1; i > 0; i--)
             {
-                int j = rng.Next(i + 1);
+                int j = Random.Shared.Next(i + 1);
                 list.Swap(i, j);
             }
         }

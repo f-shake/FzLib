@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Security;
@@ -22,16 +22,27 @@ namespace FzLib.Cryptography
 
         public static RSAParameters? GetParametersFromPemString(string pemstr)
         {
+            if (string.IsNullOrWhiteSpace(pemstr))
+            {
+                return null;
+            }
+
+            string normalized = pemstr.Trim();
+            if (normalized.StartsWith(pemp8header) && normalized.EndsWith(pemp8footer))
+            {
+                return ImportPkcs8PrivateKey(normalized);
+            }
+
             bool isPrivateKeyFile = true;
 
-            if (pemstr.StartsWith(pempubheader) && pemstr.EndsWith(pempubfooter))
+            if (normalized.StartsWith(pempubheader) && normalized.EndsWith(pempubfooter))
                 isPrivateKeyFile = false;
 
             byte[] pemkey;
             if (isPrivateKeyFile)
-                pemkey = DecodeOpenSSLPrivateKey(pemstr);
+                pemkey = DecodeOpenSSLPrivateKey(normalized);
             else
-                pemkey = DecodeOpenSSLPublicKey(pemstr);
+                pemkey = DecodeOpenSSLPublicKey(normalized);
 
             if (pemkey == null)
                 return null;
@@ -40,6 +51,24 @@ namespace FzLib.Cryptography
                 return DecodeRSAPrivateKey(pemkey);
             else
                 return DecodeX509PublicKey(pemkey);
+        }
+
+        private static RSAParameters? ImportPkcs8PrivateKey(string pem)
+        {
+            try
+            {
+                using RSA rsa = RSA.Create();
+                rsa.ImportFromPem(pem);
+                return rsa.ExportParameters(includePrivateParameters: true);
+            }
+            catch (ArgumentException)
+            {
+                return null;
+            }
+            catch (CryptographicException)
+            {
+                return null;
+            }
         }
 
         //--------   Get the binary RSA PUBLIC key   --------

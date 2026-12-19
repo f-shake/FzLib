@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Threading.Channels;
 
 namespace FzLib.IO;
@@ -29,9 +29,8 @@ internal static class FileIOHelper
                 int bytesRead = await sourceStream.ReadAsync(readBuffer.AsMemory(0, bufferSize), ct);
                 if (bytesRead <= 0) break;
 
-                var bufferToSend = readBuffer;
-                readBuffer = ArrayPool<byte>.Shared.Rent(bufferSize); // 提前租用下一个
-                await writer.WriteAsync((bufferToSend, bytesRead), ct);
+                await writer.WriteAsync((readBuffer, bytesRead), ct);
+                readBuffer = ArrayPool<byte>.Shared.Rent(bufferSize); // 成功交给消费端后再租用下一个
             }
         }
         finally

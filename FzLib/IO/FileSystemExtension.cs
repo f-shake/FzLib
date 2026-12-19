@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -67,7 +67,7 @@ namespace FzLib.IO
                 throw new DirectoryNotFoundException(directory.FullName);
             }
             long length = 0;
-            foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories))
+            foreach (var file in directory.EnumerateFiles("*", directory.GetEnumerationOptions()))
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 length += file.Length;

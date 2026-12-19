@@ -7,9 +7,11 @@ namespace FzLib.IO;
 public class FileFilterRule : NotifyPropertyChangedBase, IFileFilterRule
 {
     private static readonly string DefaultExcludeFiles = $"Thumbs.db{Environment.NewLine}Thumb.db{Environment.NewLine}desktop.ini";
-    private static readonly string DefaultExcludeFilesR = @"^(Thumbs?\.db)|(desktop.ini)$";
+    internal const string DefaultExcludeFilesR = @"^(Thumbs?\.db|desktop\.ini)$";
+    internal const string LegacyDefaultExcludeFilesR = @"^(Thumbs?\.db)|(desktop.ini)$";
     private static readonly string DefaultExcludeFolders = "$*";
-    private static readonly string DefaultExcludeFoldersR = @"\$.*";
+    internal const string DefaultExcludeFoldersR = @"^\$.*";
+    internal const string LegacyDefaultExcludeFoldersR = @"\$.*";
 
     private bool isEnabled = true;
 
@@ -97,8 +99,32 @@ public class FileFilterRule : NotifyPropertyChangedBase, IFileFilterRule
             IncludeFiles = IncludeFiles == ".*" ? "*" : IncludeFiles;
             IncludeFolders = IncludeFolders == ".*" ? "*" : IncludeFolders;
             IncludePaths = IncludePaths == ".*" ? "*" : IncludePaths;
-            ExcludeFiles = ExcludeFiles == DefaultExcludeFilesR ? DefaultExcludeFiles : ExcludeFiles;
-            ExcludeFolders = ExcludeFolders == DefaultExcludeFoldersR ? DefaultExcludeFolders : ExcludeFolders;
+            ExcludeFiles = NormalizeExcludeFilesPattern(ExcludeFiles);
+            ExcludeFolders = NormalizeExcludeFoldersPattern(ExcludeFolders);
         }
     }
-}
+
+        internal static string NormalizeExcludeFilesPattern(string pattern)
+        {
+            return pattern == DefaultExcludeFilesR || pattern == LegacyDefaultExcludeFilesR
+                ? DefaultExcludeFiles
+                : pattern;
+        }
+
+        internal static string NormalizeExcludeFoldersPattern(string pattern)
+        {
+            return pattern == DefaultExcludeFoldersR || pattern == LegacyDefaultExcludeFoldersR
+                ? DefaultExcludeFolders
+                : pattern;
+        }
+
+        internal static string NormalizeExcludeFilesRegex(string pattern)
+        {
+            return pattern == LegacyDefaultExcludeFilesR ? DefaultExcludeFilesR : pattern;
+        }
+
+        internal static string NormalizeExcludeFoldersRegex(string pattern)
+        {
+            return pattern == LegacyDefaultExcludeFoldersR ? DefaultExcludeFoldersR : pattern;
+        }
+    }

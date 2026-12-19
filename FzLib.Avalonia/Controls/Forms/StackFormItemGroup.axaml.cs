@@ -93,7 +93,6 @@ public partial class StackFormItemGroup : StackPanel
                 return;
             }
 
-            hasAdjustWidth = true;
             double maxWidth = 0;
             foreach (var child in Children.OfType<FormItem>())
             {
@@ -109,6 +108,7 @@ public partial class StackFormItemGroup : StackPanel
             if (maxWidth > 0)
             {
                 LabelWidth = maxWidth + AutoUnifyLabelWidthsMarginRight;
+                hasAdjustWidth = true;
             }
         }
         finally

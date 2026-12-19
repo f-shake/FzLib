@@ -114,7 +114,10 @@ public class WindowDragBehavior : Behavior<InputElement>
         var offset = current - startPoint.Value;
 
         var position = window.Position;
-        window.Position = new PixelPoint(position.X + (int)offset.X, position.Y + (int)offset.Y);
+        double scaling = window.RenderScaling;
+        window.Position = new PixelPoint(
+            position.X + (int)Math.Round(offset.X * scaling),
+            position.Y + (int)Math.Round(offset.Y * scaling));
     }
 
     private void OnPointerPressed(object sender, PointerPressedEventArgs e)

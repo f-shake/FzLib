@@ -39,6 +39,9 @@ public partial class FileFilterHelper
         if (filter.UseRegex)
         {
             RegexOptions regexOptions = OperatingSystem.IsWindows() ? RegexOptions.IgnoreCase : RegexOptions.None;
+            string excludeFilesPattern = FileFilterRule.NormalizeExcludeFilesRegex(filter.ExcludeFiles);
+            string excludeFoldersPattern = FileFilterRule.NormalizeExcludeFoldersRegex(filter.ExcludeFolders);
+
             rIncludeFiles = string.IsNullOrWhiteSpace(filter.IncludeFiles)
                 ? AllowAllRegex()
                 : new Regex(filter.IncludeFiles, regexOptions);
@@ -48,12 +51,12 @@ public partial class FileFilterHelper
             rIncludePaths = string.IsNullOrWhiteSpace(filter.IncludePaths)
                 ? AllowAllRegex()
                 : new Regex(filter.IncludePaths, regexOptions);
-            rExcludeFiles = string.IsNullOrWhiteSpace(filter.ExcludeFiles)
+            rExcludeFiles = string.IsNullOrWhiteSpace(excludeFilesPattern)
                 ? null
-                : new Regex(filter.ExcludeFiles, regexOptions);
-            rExcludeFolders = string.IsNullOrWhiteSpace(filter.ExcludeFolders)
+                : new Regex(excludeFilesPattern, regexOptions);
+            rExcludeFolders = string.IsNullOrWhiteSpace(excludeFoldersPattern)
                 ? null
-                : new Regex(filter.ExcludeFolders, regexOptions);
+                : new Regex(excludeFoldersPattern, regexOptions);
             rExcludePaths = string.IsNullOrWhiteSpace(filter.ExcludePaths)
                 ? null
                 : new Regex(filter.ExcludePaths, regexOptions);

@@ -21,6 +21,10 @@ public static class TcpSingleInstanceHelper
 
     public static TimeSpan ConnectTimeout { get; set; } = TimeSpan.FromSeconds(0.2);
 
+    public static TimeSpan ListenerReadTimeout { get; set; } = TimeSpan.FromSeconds(1);
+
+    public static event Action<Exception> ActivationFailed;
+
     public static int TcpPort { get; private set; }
 
     public static void Dispose()
@@ -83,14 +87,33 @@ public static class TcpSingleInstanceHelper
             {
                 try
                 {
-                    var client = await listener.AcceptTcpClientAsync(cts.Token);
+                    using var client = await listener.AcceptTcpClientAsync(cts.Token);
                     using var reader = new StreamReader(client.GetStream(), Encoding.UTF8);
-                    string line = await reader.ReadLineAsync();
+                    using var readCts = CancellationTokenSource.CreateLinkedTokenSource(cts.Token);
+                    readCts.CancelAfter(ListenerReadTimeout);
+                    string line;
+                    try
+                    {
+                        line = await reader.ReadLineAsync(readCts.Token);
+                    }
+                    catch (OperationCanceledException) when (!cts.IsCancellationRequested)
+                    {
+                        // 不发送数据的客户端不应阻塞后续激活。
+                        continue;
+                    }
+
                     if (line == ActivateCommand)
                     {
                         if (onActivated != null)
                         {
-                            await onActivated();
+                            try
+                            {
+                                await onActivated();
+                            }
+                            catch (Exception ex)
+                            {
+                                ActivationFailed?.Invoke(ex);
+                            }
                         }
                     }
                 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Specialized;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -18,7 +19,7 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
         AvaloniaProperty.Register<StringListEditor, Dock>(
             nameof(AddButtonPosition), Dock.Right);
 
-    public static readonly StyledProperty<int> ColumnsProperty = AvaloniaProperty.Register<RadioButtonGroup, int>(
+    public static readonly StyledProperty<int> ColumnsProperty = AvaloniaProperty.Register<StringListEditor, int>(
         nameof(Columns));
 
     public static readonly StyledProperty<ObservableStringList> ItemsSourceProperty =
@@ -29,10 +30,10 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
         AvaloniaProperty.Register<StringListEditor, ItemsControlLayout>(
             nameof(Layout), ItemsControlLayout.HorizontalStack);
 
-    public static readonly StyledProperty<int> RowsProperty = AvaloniaProperty.Register<RadioButtonGroup, int>(
+    public static readonly StyledProperty<int> RowsProperty = AvaloniaProperty.Register<StringListEditor, int>(
         nameof(Rows));
 
-    public static readonly StyledProperty<double> SpacingProperty = AvaloniaProperty.Register<RadioButtonGroup, double>(
+    public static readonly StyledProperty<double> SpacingProperty = AvaloniaProperty.Register<StringListEditor, double>(
         nameof(Spacing), 8d);
 
     private Button addButton;
@@ -40,6 +41,11 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
     private ItemsControl items;
 
     private ScrollViewer scr;
+    private IDisposable layoutSubscription;
+    private IDisposable itemsSourceSubscription;
+    private IDisposable addButtonPositionSubscription;
+    private ObservableStringList observedItemsSource;
+    private readonly HashSet<Control> preparedContainers = new();
 
     public Dock AddButtonPosition
     {
@@ -81,6 +87,7 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
+        DetachTemplateSubscriptions();
         base.OnApplyTemplate(e);
         scr = e.NameScope.Find<ScrollViewer>("PART_ScrollViewer");
         items = e.NameScope.Find<ItemsControl>("PART_Items");
@@ -90,29 +97,91 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
             return;
         }
 
-        ItemsControlExtensions.SetLayoutSubscribe(this, items, LayoutProperty, SpacingProperty, ColumnsProperty,
-            RowsProperty);
+        layoutSubscription = ItemsControlExtensions.SetLayoutSubscribe(this, items, LayoutProperty,
+            SpacingProperty, ColumnsProperty, RowsProperty);
 
         addButton.Click += AddButton_Click;
+        items.ContainerPrepared += Items_ContainerPrepared;
+        items.ContainerClearing += Items_ContainerClearing;
+        itemsSourceSubscription = this.GetObservable(ItemsSourceProperty).Subscribe(ItemsSourceChanged);
+        addButtonPositionSubscription = this.GetObservable(AddButtonPositionProperty)
+            .Subscribe(_ => UpdateAddButtonMargin());
+    }
 
-        items.ContainerPrepared += (s, e) =>
+    private void DetachTemplateSubscriptions()
+    {
+        layoutSubscription?.Dispose();
+        layoutSubscription = null;
+        itemsSourceSubscription?.Dispose();
+        itemsSourceSubscription = null;
+        addButtonPositionSubscription?.Dispose();
+        addButtonPositionSubscription = null;
+
+        if (observedItemsSource != null)
         {
-            e.Container.Loaded += (s2, e2) =>
-            {
-                var textBox = e.Container.GetVisualDescendants().OfType<TextBox>().First();
-                var removeButton = e.Container.GetVisualDescendants().OfType<Button>().First();
-                if (textBox == null || removeButton == null)
-                {
-                    throw new InvalidOperationException("找不到TextBox或Button");
-                }
+            observedItemsSource.CollectionChanged -= ItemsSource_CollectionChanged;
+            observedItemsSource = null;
+        }
+        if (addButton != null)
+        {
+            addButton.Click -= AddButton_Click;
+        }
+        if (items != null)
+        {
+            items.ContainerPrepared -= Items_ContainerPrepared;
+            items.ContainerClearing -= Items_ContainerClearing;
+        }
+        foreach (Control container in preparedContainers.ToArray())
+        {
+            DetachContainer(container);
+        }
+        preparedContainers.Clear();
+    }
 
-                textBox.KeyDown += TextBox_KeyDown;
-                removeButton.Click += RemoveButton_Click;
-            };
-        };
+    private void Items_ContainerPrepared(object sender, ContainerPreparedEventArgs e)
+    {
+        if (!preparedContainers.Add(e.Container))
+        {
+            return;
+        }
+        e.Container.Loaded += Container_Loaded;
+    }
 
-        this.GetObservable(ItemsSourceProperty).Subscribe(ItemsSourceChanged);
-        this.GetObservable(AddButtonPositionProperty).Subscribe(p => UpdateAddButtonMargin());
+    private void Items_ContainerClearing(object sender, ContainerClearingEventArgs e)
+    {
+        DetachContainer(e.Container);
+    }
+
+    private void DetachContainer(Control container)
+    {
+        container.Loaded -= Container_Loaded;
+        foreach (TextBox textBox in container.GetVisualDescendants().OfType<TextBox>())
+        {
+            textBox.KeyDown -= TextBox_KeyDown;
+        }
+        foreach (Button button in container.GetVisualDescendants().OfType<Button>())
+        {
+            button.Click -= RemoveButton_Click;
+        }
+        preparedContainers.Remove(container);
+    }
+
+    private void Container_Loaded(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Control container)
+        {
+            return;
+        }
+        container.Loaded -= Container_Loaded;
+        var textBox = container.GetVisualDescendants().OfType<TextBox>().FirstOrDefault();
+        var removeButton = container.GetVisualDescendants().OfType<Button>().FirstOrDefault();
+        if (textBox == null || removeButton == null)
+        {
+            return;
+        }
+
+        textBox.KeyDown += TextBox_KeyDown;
+        removeButton.Click += RemoveButton_Click;
     }
 
     private void AddButton_Click(object sender, RoutedEventArgs e)
@@ -165,6 +234,10 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
 
     private void UpdateAddButtonMargin()
     {
+        if (addButton == null)
+        {
+            return;
+        }
         if (ItemsSource == null || ItemsSource.Count == 0)
         {
             addButton.Margin = new Thickness();
@@ -184,6 +257,11 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
 
     private void ItemsSourceChanged(ObservableStringList obj)
     {
+        if (observedItemsSource != null)
+        {
+            observedItemsSource.CollectionChanged -= ItemsSource_CollectionChanged;
+        }
+        observedItemsSource = obj;
         if (obj != null)
         {
             obj.CollectionChanged += ItemsSource_CollectionChanged;
@@ -191,7 +269,10 @@ public class StringListEditor : TemplatedControl, ILayoutChangeable
                 new NotifyCollectionChangedEventArgs(NotifyCollectionChangedAction.Reset));
         }
 
-        addButton.IsEnabled = obj != null;
+        if (addButton != null)
+        {
+            addButton.IsEnabled = obj != null;
+        }
     }
 
     private void RemoveButton_Click(object sender, RoutedEventArgs e)

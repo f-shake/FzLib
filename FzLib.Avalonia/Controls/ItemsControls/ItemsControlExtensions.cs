@@ -1,4 +1,5 @@
 using System;
+using System.Reactive.Disposables;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -49,28 +50,30 @@ internal static class ItemsControlExtensions
         control.ItemsPanel = new FuncTemplate<Panel>(func);
     }
 
-    public static void SetLayoutSubscribe<T>(T owner, ItemsControl control,
+    public static IDisposable SetLayoutSubscribe<T>(T owner, ItemsControl control,
         StyledProperty<ItemsControlLayout> layoutProperty,
         StyledProperty<double> spacingProperty,
         StyledProperty<int> columnsProperty,
         StyledProperty<int> rowsProperty)
         where T : Control, ILayoutChangeable
     {
-        owner.GetObservable(layoutProperty).Subscribe(l => SetLayout(owner, control));
-        owner.GetObservable(spacingProperty).Subscribe(d => SetLayout(owner, control));
-        owner.GetObservable(columnsProperty).Subscribe(i =>
+        CompositeDisposable subscriptions = new CompositeDisposable();
+        subscriptions.Add(owner.GetObservable(layoutProperty).Subscribe(l => SetLayout(owner, control)));
+        subscriptions.Add(owner.GetObservable(spacingProperty).Subscribe(d => SetLayout(owner, control)));
+        subscriptions.Add(owner.GetObservable(columnsProperty).Subscribe(i =>
         {
             if (owner.Layout == ItemsControlLayout.UniformGrid)
             {
                 SetLayout(owner, control);
             }
-        });
-        owner.GetObservable(rowsProperty).Subscribe(i =>
+        }));
+        subscriptions.Add(owner.GetObservable(rowsProperty).Subscribe(i =>
         {
             if (owner.Layout == ItemsControlLayout.UniformGrid)
             {
                 SetLayout(owner, control);
             }
-        });
+        }));
+        return subscriptions;
     }
 }

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Diagnostics;
 using System.Net.Sockets;
 using System.Threading.Tasks;
@@ -49,37 +49,57 @@ namespace FzLib.Application
             {
                 if (Debugger.IsAttached)
                 {
-                    action?.Invoke();
+                    // 调试时让异常继续交给调试器，但仍执行Finally以保持清理行为。
+                    try
+                    {
+                        action?.Invoke();
+                    }
+                    finally
+                    {
+                        finallyHandler?.Invoke();
+                    }
                     return;
                 }
 
-                registrar.UnhandledExceptionCaught += (s, e) => { catchHandler?.Invoke(e.Exception, e.Source); };
-
-                registrar.RegisterTaskCatcher();
-                registrar.RegisterThreadsCatcher();
-
+                EventHandler<UnhandledExceptionEventArgs> caughtHandler =
+                    (s, e) => catchHandler?.Invoke(e.Exception, e.Source);
+                registrar.UnhandledExceptionCaught += caughtHandler;
                 try
                 {
-                    action?.Invoke();
-                }
-                catch (Exception ex)
-                {
-                    catchHandler?.Invoke(ex, ExceptionSource.UI);
+                    registrar.RegisterTaskCatcher();
+                    registrar.RegisterThreadsCatcher();
+
+                    try
+                    {
+                        action?.Invoke();
+                    }
+                    catch (Exception ex)
+                    {
+                        catchHandler?.Invoke(ex, ExceptionSource.UI);
+                    }
+                    finally
+                    {
+                        finallyHandler?.Invoke();
+                    }
                 }
                 finally
                 {
-                    finallyHandler?.Invoke();
+                    registrar.Unregister();
+                    registrar.UnhandledExceptionCaught -= caughtHandler;
                 }
             }
         }
 
         class UnhandledExceptionRegistrar
         {
+            private EventHandler<UnobservedTaskExceptionEventArgs> taskHandler;
+            private UnhandledExceptionEventHandler threadHandler;
+
             public event EventHandler<UnhandledExceptionEventArgs> UnhandledExceptionCaught;
 
             public void RegisterTaskCatcher()
             {
-                TaskScheduler.UnobservedTaskException += (s, e) =>
+                taskHandler = (s, e) =>
                 {
                     if (e.Exception.InnerException is SocketException)
                     {
@@ -98,15 +118,31 @@ namespace FzLib.Application
                         }
                     }
                 };
+                TaskScheduler.UnobservedTaskException += taskHandler;
             }
 
             public void RegisterThreadsCatcher()
             {
-                AppDomain.CurrentDomain.UnhandledException += (s, e) =>
+                threadHandler = (s, e) =>
                 {
                     RaiseEvent(s, e.ExceptionObject as Exception ?? new Exception("未知异常"),
                         ExceptionSource.Thread);
                 };
+                AppDomain.CurrentDomain.UnhandledException += threadHandler;
+            }
+
+            public void Unregister()
+            {
+                if (taskHandler != null)
+                {
+                    TaskScheduler.UnobservedTaskException -= taskHandler;
+                    taskHandler = null;
+                }
+                if (threadHandler != null)
+                {
+                    AppDomain.CurrentDomain.UnhandledException -= threadHandler;
+                    threadHandler = null;
+                }
             }
 
             private void RaiseEvent(object sender, Exception exception, ExceptionSource source)

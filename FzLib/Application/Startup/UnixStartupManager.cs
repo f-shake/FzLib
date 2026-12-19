@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Security;
 
 namespace FzLib.Application.Startup
 {
@@ -7,13 +8,53 @@ namespace FzLib.Application.Startup
     {
         private string GetAutostartFilePath(string appName)
         {
-            string autostartPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".config", "autostart");
-            return Path.Combine(autostartPath, $"{appName}.desktop");
+            if (OperatingSystem.IsMacOS())
+            {
+                string launchAgents = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    "Library", "LaunchAgents");
+                return Path.Combine(launchAgents, $"{appName}.plist");
+            }
+
+            string configHome = Environment.GetEnvironmentVariable("XDG_CONFIG_HOME");
+            if (string.IsNullOrWhiteSpace(configHome) || !Path.IsPathRooted(configHome))
+            {
+                configHome = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+                    ".config");
+            }
+            return Path.Combine(Path.Combine(configHome, "autostart"), $"{appName}.desktop");
         }
 
         public void EnableStartup(string appName, string executablePath, string arguments = "")
         {
-            string desktopFilePath = GetAutostartFilePath(appName);
+            string startupFilePath = GetAutostartFilePath(appName);
+            if (OperatingSystem.IsMacOS())
+            {
+                string command = QuotePosixArgument(executablePath) +
+                                 (string.IsNullOrWhiteSpace(arguments) ? "" : " " + arguments);
+                string plist = $"""
+                    <?xml version="1.0" encoding="UTF-8"?>
+                    <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+                    <plist version="1.0">
+                    <dict>
+                        <key>Label</key>
+                        <string>{SecurityElement.Escape(appName)}</string>
+                        <key>ProgramArguments</key>
+                        <array>
+                            <string>/bin/sh</string>
+                            <string>-c</string>
+                            <string>{SecurityElement.Escape("exec " + command)}</string>
+                        </array>
+                        <key>RunAtLoad</key>
+                        <true/>
+                    </dict>
+                    </plist>
+                    """;
+                Directory.CreateDirectory(Path.GetDirectoryName(startupFilePath));
+                File.WriteAllText(startupFilePath, plist);
+                return;
+            }
 
             string desktopFileContent = $"[Desktop Entry]\n" +
                                         "Type=Application\n" +
@@ -21,8 +62,8 @@ namespace FzLib.Application.Startup
                                         $"Exec=\"{executablePath}\" {arguments}\n" +
                                         "X-GNOME-Autostart-enabled=true\n";
 
-            Directory.CreateDirectory(Path.GetDirectoryName(desktopFilePath));
-            File.WriteAllText(desktopFilePath, desktopFileContent);
+            Directory.CreateDirectory(Path.GetDirectoryName(startupFilePath));
+            File.WriteAllText(startupFilePath, desktopFileContent);
         }
 
         public void DisableStartup(string appName)
@@ -38,6 +79,11 @@ namespace FzLib.Application.Startup
         {
             string desktopFilePath = GetAutostartFilePath(appName);
             return File.Exists(desktopFilePath);
+        }
+
+        private static string QuotePosixArgument(string argument)
+        {
+            return "'" + argument.Replace("'", "'\\''") + "'";
         }
     }
 }

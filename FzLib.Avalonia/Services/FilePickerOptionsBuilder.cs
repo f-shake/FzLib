@@ -86,7 +86,7 @@ public class FilePickerOptionsBuilder : IFilePickerOptionsBuilder, IStorageProvi
         {
             Title = title,
             SuggestedStartLocation = suggestedStartLocation,
-            AllowMultiple = true
+            AllowMultiple = allowMultiple
         };
 
         return options;
@@ -200,9 +200,16 @@ public class FilePickerOptionsBuilder : IFilePickerOptionsBuilder, IStorageProvi
 
     private FilePickerOptionsBuilder AddFilter(string name, params string[] extensions)
     {
+        if (extensions == null)
+        {
+            throw new System.ArgumentException("Filter模式不能为null。", nameof(extensions));
+        }
+
         List<string> patterns = extensions
             .Where(ext => !string.IsNullOrWhiteSpace(ext))
-            .Select(ext => $"*.{ext.TrimStart('.')}")
+            .Select(ext => ext.Trim().TrimStart('.'))
+            .Where(ext => !string.IsNullOrWhiteSpace(ext))
+            .Select(ext => $"*.{ext}")
             .ToList();
         return AddFilter(name, patterns, null, null);
     }

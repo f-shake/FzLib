@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
@@ -80,6 +80,7 @@ namespace FzLib.Avalonia.Dialogs
 
         protected override void OnLoaded(RoutedEventArgs e)
         {
+            base.OnLoaded(e);
             if (Content is not DialogHost dw)
             {
                 throw new Exception($"{nameof(WindowDialogContainer)}的{nameof(Content)}必须为{nameof(DialogHost)}");

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.ComponentModel;
 using System.IO;
 using System.Runtime.InteropServices;
@@ -71,7 +71,10 @@ namespace FzLib.IO
 
             // 仅在Windows上检查分区
             if (OperatingSystem.IsWindows() &&
-                Path.GetPathRoot(linkPath) != Path.GetPathRoot(sourcePath))
+                !string.Equals(
+                    Path.GetPathRoot(linkPath),
+                    Path.GetPathRoot(sourcePath),
+                    StringComparison.OrdinalIgnoreCase))
             {
                 throw new IOException("硬链接必须在同一分区");
             }

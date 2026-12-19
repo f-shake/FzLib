@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Media;
@@ -146,7 +146,8 @@ namespace FzLib.Avalonia.Dialogs
             T defaultValue,
             string watermark = null) where T : struct, INumber<T>
         {
-            var result = await new InputDialog(title, message, hasDefaultValue ? defaultValue.ToString() : null,
+            var result = await new InputDialog(title, message,
+                    hasDefaultValue ? defaultValue.ToString(null, CultureInfo.InvariantCulture) : null,
                     watermark: watermark,
                     validations: [InputDialog.NotNullValidation, InputDialog.GetNumberValidation<T>()])
                 .ShowDialog<string>(ContainerType, await GetActiveTopLevelAsync());
@@ -168,7 +169,7 @@ namespace FzLib.Avalonia.Dialogs
         public async Task<int?> ShowSelectItemDialog(string title, IList<SelectDialogItem> items, string message = null,
             object buttonContent = null, Action buttonCommand = null)
         {
-            return await new SelectItemDialog(title, message, items)
+            return await new SelectItemDialog(title, message, items, buttonContent, buttonCommand)
                 .ShowDialog<int?>(ContainerType, await GetActiveTopLevelAsync());
         }
 

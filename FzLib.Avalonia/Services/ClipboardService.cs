@@ -1,9 +1,7 @@
-﻿using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using System;
 using System.Collections.Generic;
-using System.Text;
 using System.Threading.Tasks;
 
 namespace FzLib.Avalonia.Services
@@ -15,7 +13,19 @@ namespace FzLib.Avalonia.Services
 
         public async Task ClearAsync() => await Clipboard?.ClearAsync();
 
-        public async Task<T> GetDataAsync<T>(DataFormat<T> dataFormat) where T : class => await (await Clipboard?.TryGetDataAsync()).TryGetValueAsync(dataFormat);
+        public async Task<T> GetDataAsync<T>(DataFormat<T> dataFormat) where T : class
+        {
+            IAsyncDataTransfer dataTransfer = await Clipboard.TryGetDataAsync();
+            if (dataTransfer == null)
+            {
+                return null;
+            }
+
+            using (dataTransfer)
+            {
+                return await dataTransfer.TryGetValueAsync(dataFormat);
+            }
+        }
 
         public async Task<IReadOnlyList<DataFormat>> GetFormatsAsync() => await Clipboard?.GetDataFormatsAsync();
 

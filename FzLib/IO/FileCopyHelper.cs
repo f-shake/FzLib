@@ -46,30 +46,33 @@ namespace FzLib.IO
                     totalBytes += file.Length;
                 }
             }, cancellationToken);
-            Progress<FileProcessProgress> fileProgress = null;
-            if (progress != null)
-            {
-                fileProgress = new Progress<FileProcessProgress>(p =>
-                {
-                    progress.Report(new DirectoryProcessProgress
-                    {
-                        SourceDirPath = sourceDirPath,
-                        DestinationDirPath = destinationDirPath,
-                        SourceFilePath = p.SourceFilePath,
-                        DestinationFilePath = p.DestinationFilePath,
-                        TotalBytes = totalBytes,
-                        ProcessedBytes = processedBytes + p.ProcessedBytes,
-                        FileTotalBytes = p.TotalBytes,
-                        FileProcessedBytes = p.ProcessedBytes
-                    });
-                });
-            }
             foreach (FileInfo fileInfo in files)
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var sourceFilePath = fileInfo.FullName;
                 var relativePath = Path.GetRelativePath(sourceDirPath, sourceFilePath);
                 var destinationFilePath = Path.Combine(destinationDirPath, relativePath);
+                IProgress<FileProcessProgress> fileProgress = null;
+                if (progress != null)
+                {
+                    // 每个文件使用固定的已完成字节数，避免共享的 processedBytes 被异步回调读取时发生竞态。
+                    long baseProcessedBytes = processedBytes;
+                    IProgress<DirectoryProcessProgress> directoryProgress = progress;
+                    fileProgress = new InlineProgress<FileProcessProgress>(p =>
+                    {
+                        directoryProgress.Report(new DirectoryProcessProgress
+                        {
+                            SourceDirPath = sourceDirPath,
+                            DestinationDirPath = destinationDirPath,
+                            SourceFilePath = p.SourceFilePath,
+                            DestinationFilePath = p.DestinationFilePath,
+                            TotalBytes = totalBytes,
+                            ProcessedBytes = baseProcessedBytes + p.ProcessedBytes,
+                            FileTotalBytes = p.TotalBytes,
+                            FileProcessedBytes = p.ProcessedBytes
+                        });
+                    });
+                }
                 await CopyFileAsync(sourceFilePath, destinationFilePath, bufferSize, fileProgress, null, cancellationToken);
                 processedBytes += fileInfo.Length;
             }
@@ -99,6 +102,10 @@ namespace FzLib.IO
             if (!File.Exists(sourceFilePath))
             {
                 throw new FileNotFoundException("源文件不存在", sourceFilePath);
+            }
+            if (IsSamePath(sourceFilePath, destinationFilePath))
+            {
+                throw new ArgumentException("源文件和目标文件不能指向同一个文件", nameof(destinationFilePath));
             }
 
             // 确保目标目录存在
@@ -130,6 +137,7 @@ namespace FzLib.IO
                 hasher = FileHashHelper.CreateHashAlgorithm(hashAlgorithmType.Value);
             }
 
+            bool destinationCreated = false;
             try
             {
                 await using var sourceStream = new FileStream(
@@ -147,17 +155,40 @@ namespace FzLib.IO
                     FileShare.None,
                     bufferSize,
                     FileOptions.Asynchronous | FileOptions.WriteThrough);
+                destinationCreated = true;
 
                 long totalBytes = sourceStream.Length;
 
-                var readTask = FileIOHelper.ReadDataAsync(sourceStream, bufferChannel.Writer, bufferSize, cancellationToken);
+                using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                var readTask = FileIOHelper.ReadDataAsync(sourceStream, bufferChannel.Writer, bufferSize, linkedCts.Token);
                 var writeTask = WriteDataAsync(destinationStream, bufferChannel.Reader, progress,
-                    sourceFilePath, destinationFilePath, totalBytes, hasher, cancellationToken);
+                    sourceFilePath, destinationFilePath, totalBytes, hasher, linkedCts.Token);
 
-                await Task.WhenAll(readTask, writeTask);
+                Task firstCompleted = await Task.WhenAny(readTask, writeTask);
+                if (firstCompleted.IsFaulted || firstCompleted.IsCanceled)
+                {
+                    linkedCts.Cancel();
+                }
+
+                try
+                {
+                    await Task.WhenAll(readTask, writeTask);
+                }
+                catch
+                {
+                    // 消费端失败时写端可能正阻塞在满通道上，必须取消并等它退出。
+                    linkedCts.Cancel();
+                    while (bufferChannel.Reader.TryRead(out var pending))
+                    {
+                        ArrayPool<byte>.Shared.Return(pending.buffer);
+                    }
+                    throw;
+                }
 
                 // 复制文件属性
                 var sourceInfo = new FileInfo(sourceFilePath);
+                // 目标流未关闭时设置时间会在流释放时被覆盖，必须先关闭。
+                await destinationStream.DisposeAsync();
                 File.SetLastWriteTimeUtc(destinationFilePath, sourceInfo.LastWriteTimeUtc);
                 try
                 {
@@ -167,12 +198,9 @@ namespace FzLib.IO
 
                 return hasher?.Hash;
             }
-            catch (OperationCanceledException)
+            catch
             {
-                if (File.Exists(destinationFilePath))
-                {
-                    File.Delete(destinationFilePath);
-                }
+                TryDeletePartialDestination(destinationFilePath, destinationCreated);
                 throw;
             }
             finally
@@ -195,24 +223,96 @@ namespace FzLib.IO
 
             await foreach (var (buffer, bytesRead) in reader.ReadAllAsync(ct))
             {
-                await destinationStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
-
-                // 如果需要计算哈希，则在写入时顺便更新
-                hasher?.TransformBlock(buffer, 0, bytesRead, null, 0);
-
-                totalBytesWritten += bytesRead;
-                progress?.Report(new FileProcessProgress
+                try
                 {
-                    SourceFilePath = sourceFilePath,
-                    DestinationFilePath = destinationFilePath,
-                    TotalBytes = totalBytes,
-                    ProcessedBytes = totalBytesWritten
-                });
+                    await destinationStream.WriteAsync(buffer.AsMemory(0, bytesRead), ct);
 
-                ArrayPool<byte>.Shared.Return(buffer);
+                    // 如果需要计算哈希，则在写入时顺便更新
+                    hasher?.TransformBlock(buffer, 0, bytesRead, null, 0);
+
+                    totalBytesWritten += bytesRead;
+                    progress?.Report(new FileProcessProgress
+                    {
+                        SourceFilePath = sourceFilePath,
+                        DestinationFilePath = destinationFilePath,
+                        TotalBytes = totalBytes,
+                        ProcessedBytes = totalBytesWritten
+                    });
+                }
+                finally
+                {
+                    ArrayPool<byte>.Shared.Return(buffer);
+                }
             }
 
             hasher?.TransformFinalBlock(Array.Empty<byte>(), 0, 0);
+        }
+
+        private static bool IsSamePath(string sourceFilePath, string destinationFilePath)
+        {
+            StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal;
+            return string.Equals(
+                ResolvePath(sourceFilePath),
+                ResolvePath(destinationFilePath),
+                comparison);
+        }
+
+        private static string ResolvePath(string path)
+        {
+            string fullPath = Path.GetFullPath(path);
+            string root = Path.GetPathRoot(fullPath) ?? string.Empty;
+            string[] segments = fullPath[root.Length..].Split(
+                new[] { Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar },
+                StringSplitOptions.RemoveEmptyEntries);
+            string current = root;
+            foreach (string segment in segments)
+            {
+                string next = Path.Combine(current, segment);
+                FileSystemInfo info = Directory.Exists(next)
+                    ? new DirectoryInfo(next)
+                    : new FileInfo(next);
+                FileSystemInfo target = info.Exists
+                    ? info.ResolveLinkTarget(returnFinalTarget: true)
+                    : null;
+                current = target?.FullName ?? next;
+            }
+            return current;
+        }
+
+        private static void TryDeletePartialDestination(string destinationFilePath, bool destinationCreated)
+        {
+            if (!destinationCreated)
+            {
+                return;
+            }
+            try
+            {
+                if (File.Exists(destinationFilePath))
+                {
+                    File.Delete(destinationFilePath);
+                }
+            }
+            catch
+            {
+                // 清理失败不能覆盖原始异常。
+            }
+        }
+
+        private sealed class InlineProgress<T> : IProgress<T>
+        {
+            private readonly Action<T> handler;
+
+            public InlineProgress(Action<T> handler)
+            {
+                this.handler = handler;
+            }
+
+            public void Report(T value)
+            {
+                handler(value);
+            }
         }
     }
 }

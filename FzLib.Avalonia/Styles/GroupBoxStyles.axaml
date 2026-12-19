@@ -9,7 +9,6 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
             <ControlTemplate>
                 <Grid RowDefinitions="Auto,*">
                     <ContentControl
-                    Background="{TemplateBinding HeaderTemplate}"
                     Content="{TemplateBinding Header}"
                     ContentTemplate="{TemplateBinding HeaderTemplate}"
                     TextElement.FontWeight="Bold" />
@@ -18,7 +17,7 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
                     Text="{TemplateBinding Header}" />-->
                     <ContentPresenter
                     Name="PART_ContentPresenter"
-                    Grid.Row="2"
+                    Grid.Row="1"
                     Padding="8"
                     Content="{TemplateBinding Content}" />
                 </Grid>

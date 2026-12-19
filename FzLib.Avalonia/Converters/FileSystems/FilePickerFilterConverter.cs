@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
@@ -45,7 +45,9 @@ namespace FzLib.Avalonia.Converters
 
         public static string Filter2String(FilePickerFileType f)
         {
-            return $"{f.Name};{string.Join(',', f.Patterns)};{string.Join(',', f.MimeTypes)};{string.Join(',', f.AppleUniformTypeIdentifiers)}";
+            return $"{f.Name};{string.Join(',', f.Patterns ?? Array.Empty<string>())};" +
+                   $"{string.Join(',', f.MimeTypes ?? Array.Empty<string>())};" +
+                   $"{string.Join(',', f.AppleUniformTypeIdentifiers ?? Array.Empty<string>())}";
         }
 
         public static List<FilePickerFileType> String2FilterList(string value)

@@ -1,4 +1,4 @@
-﻿# FzLib.Avalonia
+# FzLib.Avalonia
 
 注：以下二级标题与源码中的目录对应，与命名空间不对应。为简化命名空间，一般来说，所有命名空间最长为三级，即`FzLib.Avalonia.*`。
 
@@ -446,7 +446,7 @@ IsVisible="{Binding Value, Converter={x:Static cvt:Converters.IsNotNull}}"
 | `BoldFontWeight`          | `BoolToFontWeightConverter`     | 布尔值转字体粗细（true=粗体）                    |
 | `BoldOpacity`             | `BoolToOpacityStyleConverter`   | 布尔值转透明度（true=1, false=0）                |
 | `BoolOneZero`             | `BoolToIntegerConverter`        | 布尔转数字（true=1, false=0）                    |
-| `BoolZeroOne`             | `BoolToIntegerConverter`        | 布尔转数字（true=0, false=1）                    |
+| `BoolZeroOne`             | `BoolToIntegerConverter`        | 历史兼容预设（true=1, false=0，与`BoolOneZero`等价） |
 | `CountGreaterThanZero`    | `CountToBoolConverter`          | 判断集合元素数量是否大于0                        |
 | `CountIsZero`             | `CountToBoolConverter`          | 判断集合元素数量是否等于0                        |
 | `DateTime`                | `DateTimeConverter`             | 日期时间格式化转换                               |
@@ -468,6 +468,8 @@ IsVisible="{Binding Value, Converter={x:Static cvt:Converters.IsNotNull}}"
 | `TimeSpanNumber`          | `TimeSpanNumberConverter`       | TimeSpan与数字互相转换（可指定小时/分钟/秒）     |
 | `TransferSpeed`           | `TransferSpeedConverter`        | 传输速度转易读格式（带单位）                     |
 | `UnderlineTextDecoration` | `BoolToTextDecorationConverter` | 布尔值转文本装饰（true=下划线）                  |
+
+> 注意：`BoolZeroOne`为兼容既有绑定，保留历史映射`true=1、false=0`，与`BoolOneZero`等价；不要按名称把它当作`true=0、false=1`使用。
 
 ## `DependencyInjection`命名空间
 

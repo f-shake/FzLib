@@ -1,13 +1,7 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Interactivity;
-using Avalonia.Media;
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
-using System.Globalization;
-using System.Numerics;
 
 
 namespace FzLib.Avalonia.Dialogs
@@ -57,8 +51,15 @@ namespace FzLib.Avalonia.Dialogs
 
         private void ListBox_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
-            int index = (sender as ListBox).SelectedIndex;
-            var item = (sender as ListBox).SelectedItem as SelectDialogItem;
+            if (sender is not ListBox listBox || listBox.SelectedIndex < 0)
+            {
+                return;
+            }
+            if (listBox.SelectedItem is not SelectDialogItem item)
+            {
+                return;
+            }
+            int index = listBox.SelectedIndex;
             item.SelectAction?.Invoke();
             Close(index);
         }

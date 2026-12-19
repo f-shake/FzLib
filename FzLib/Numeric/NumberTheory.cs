@@ -1,4 +1,4 @@
-﻿using FzLib.Collections;
+using FzLib.Collections;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -16,6 +16,12 @@ namespace FzLib.Numeric
     public static class NumberTheory
     {
         private static RandomNumberGenerator randomGenerator = RandomNumberGenerator.Create();
+
+        // 64位范围内的确定性Miller-Rabin基，避免两轮随机基产生可复现的假阳性。
+        private static readonly BigInteger[] UInt64WitnessBases =
+        {
+            2, 325, 9375, 28178, 450775, 9780504, 1795265022,
+        };
 
         public static bool AreMutualPrime(long num1, long num2)
         {
@@ -59,27 +65,16 @@ namespace FzLib.Numeric
             {
                 throw new ArgumentException("两个数不能同时为零");
             }
-            if (num2 == 0)
-            {
-                return num1;
-            }
-            if (num1 < 0)
-            {
-                num1 = -num1;
-            }
-            if (num2 < 0)
-            {
-                num2 = -num2;
-            }
+            num1 = Math.Abs(num1);
+            num2 = Math.Abs(num2);
             //辗转相除法
-            long remainder = 0;
-            while (num1 % num2 > 0)
+            while (num2 != 0)
             {
-                remainder = num1 % num2;
+                long remainder = num1 % num2;
                 num1 = num2;
                 num2 = remainder;
             }
-            return remainder;
+            return num1;
         }
 
         public static long GetModularInverse(long modulus, long number, bool ensurePositive = true)
@@ -161,7 +156,6 @@ namespace FzLib.Numeric
 
         public static bool IsProbablePrime(BigInteger num)
         {
-            long certainty = 2;
             if (num == 2 || num == 3)
             {
                 return true;
@@ -182,15 +176,28 @@ namespace FzLib.Numeric
 
             byte[] bytes = new byte[num.ToByteArray().LongLength];
             BigInteger a;
+            bool useDeterministicBases = num <= ulong.MaxValue;
+            int rounds = useDeterministicBases ? UInt64WitnessBases.Length : 16;
 
-            for (long i = 0; i < certainty; i++)
+            for (int i = 0; i < rounds; i++)
             {
-                do
+                if (useDeterministicBases)
                 {
-                    randomGenerator.GetBytes(bytes);
-                    a = new BigInteger(bytes);
+                    a = UInt64WitnessBases[i] % num;
+                    if (a == 0)
+                    {
+                        continue;
+                    }
                 }
-                while (a < 2 || a >= num - 2);
+                else
+                {
+                    do
+                    {
+                        randomGenerator.GetBytes(bytes);
+                        a = new BigInteger(bytes);
+                    }
+                    while (a < 2 || a >= num - 2);
+                }
 
                 BigInteger x = BigInteger.ModPow(a, d, num);
                 if (x == 1 || x == num - 1)

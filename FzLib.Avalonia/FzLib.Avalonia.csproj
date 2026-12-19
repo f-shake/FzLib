@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
@@ -13,28 +13,13 @@
   </ItemGroup>
   
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <OutputPath>$(Temp)\$(AssemblyName)\Debug</OutputPath>
+    <OutputPath>$(FzLibTempDirectory)$(AssemblyName)/Debug</OutputPath>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <OutputPath>$(Temp)\$(AssemblyName)\Release</OutputPath>
+    <OutputPath>$(FzLibTempDirectory)$(AssemblyName)/Release</OutputPath>
   </PropertyGroup>
   
-  <ItemGroup>
-    <AvaloniaXaml Remove="Test\**" />
-    <Compile Remove="Test\**" />
-    <EmbeddedResource Remove="Test\**" />
-    <None Remove="Test\**" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <AvaloniaXaml Remove="App.axaml" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <Compile Remove="App.axaml.cs" />
-  </ItemGroup>
-
   <ItemGroup>
     <PackageReference Include="CommunityToolkit.Mvvm" />
     <PackageReference Include="Avalonia" />

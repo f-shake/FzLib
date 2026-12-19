@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -59,10 +59,17 @@ namespace FzLib.Collections
             }
             set
             {
+                if (reverseDictionary.TryGetValue(value, out var existingKey) &&
+                    !forwardDictionary.Comparer.Equals(existingKey, key))
+                {
+                    throw new ArgumentException("An item with the same value has already been added.");
+                }
+
                 if (forwardDictionary.TryGetValue(key, out var oldValue))
                 {
                     reverseDictionary.Remove(oldValue);
                 }
+
                 forwardDictionary[key] = value;
                 reverseDictionary[value] = key;
             }
@@ -96,7 +103,8 @@ namespace FzLib.Collections
 
         public bool Contains(KeyValuePair<TKey, TValue> item)
         {
-            return forwardDictionary.Contains(item);
+            return forwardDictionary.TryGetValue(item.Key, out var value) &&
+                   reverseDictionary.Comparer.Equals(value, item.Value);
         }
 
         public bool ContainsKey(TKey key)
@@ -132,7 +140,8 @@ namespace FzLib.Collections
 
         public bool Remove(KeyValuePair<TKey, TValue> item)
         {
-            if (forwardDictionary.TryGetValue(item.Key, out var value) && EqualityComparer<TValue>.Default.Equals(value, item.Value))
+            if (forwardDictionary.TryGetValue(item.Key, out var value) &&
+                reverseDictionary.Comparer.Equals(value, item.Value))
             {
                 forwardDictionary.Remove(item.Key);
                 reverseDictionary.Remove(item.Value);
@@ -153,7 +162,7 @@ namespace FzLib.Collections
 
         public void CopyTo(KeyValuePair<TKey, TValue>[] array, int arrayIndex)
         {
-            throw new InvalidOperationException();
+            ((ICollection<KeyValuePair<TKey, TValue>>)forwardDictionary).CopyTo(array, arrayIndex);
         }
     }
 }

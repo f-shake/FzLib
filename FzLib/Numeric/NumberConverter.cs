@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 
 namespace FzLib.Numeric
 {
@@ -33,8 +33,9 @@ namespace FzLib.Numeric
         public static string MeterToFitString(double lengthInMeter, int decimalDigits = 2)
         {
             string[] defaultUnits = { "毫米", "厘米", "米", "千米" };
-            double[] scales = { 1000, 100, 1, 0.001 };
-            return ScaleToFitString(lengthInMeter, defaultUnits, scales, decimalDigits);
+            double[] scales = { 10, 1000, 1000000 };
+            // 默认单位表以毫米为基准，API 的入参是米，先换算为毫米再按统一规则选单位。
+            return ScaleToFitString(lengthInMeter * 1000, defaultUnits, scales, decimalDigits);
         }
 
         public static string MeterToFitString(double lengthInMeter, string[] units, double[] scales, int decimalDigits = 2)
@@ -45,7 +46,7 @@ namespace FzLib.Numeric
         public static string SecondToFitString(long seconds, int decimalDigits = 0)
         {
             string[] defaultUnits = { "秒", "分", "小时", "天", "周" };
-            long[] scales = { 60, 60, 24, 7 };
+            long[] scales = { 60, 3600, 86400, 604800 };
             return TimeToFitString(seconds, defaultUnits, scales, decimalDigits);
         }
 
@@ -57,8 +58,9 @@ namespace FzLib.Numeric
         public static string SquareMeterToFitString(double area, int decimalDigits = 2)
         {
             string[] defaultUnits = { "平方毫米", "平方厘米", "平方米", "公顷", "平方千米" };
-            double[] scales = { 1000000, 10000, 1, 0.0001, 0.000001 };
-            return ScaleToFitString(area, defaultUnits, scales, decimalDigits);
+            double[] scales = { 100, 1000000, 10000000000, 1000000000000 };
+            // 默认单位表以平方毫米为基准，API 的入参是平方米，先换算为平方毫米。
+            return ScaleToFitString(area * 1000000, defaultUnits, scales, decimalDigits);
         }
 
         public static string SquareMeterToFitString(double area, string[] units, double[] scales, int decimalDigits = 2)

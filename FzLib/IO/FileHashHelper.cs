@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using System.Security.Cryptography;
 using System.Threading.Channels;
 
@@ -33,11 +33,30 @@ public static class FileHashHelper
 
         var bufferChannel = Channel.CreateBounded<(byte[] buffer, int bytesRead)>(2);
 
-        var readTask = FileIOHelper.ReadDataAsync(stream, bufferChannel.Writer, bufferSize, cancellationToken);
+        using var linkedCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var readTask = FileIOHelper.ReadDataAsync(stream, bufferChannel.Writer, bufferSize, linkedCts.Token);
         var computeTask = ComputeHashAsync(hashAlgorithm, bufferChannel.Reader, progress, filePath, stream.Length,
-            cancellationToken);
+            linkedCts.Token);
 
-        await Task.WhenAll(readTask, computeTask);
+        Task firstCompleted = await Task.WhenAny(readTask, computeTask);
+        if (firstCompleted.IsFaulted || firstCompleted.IsCanceled)
+        {
+            linkedCts.Cancel();
+        }
+
+        try
+        {
+            await Task.WhenAll(readTask, computeTask);
+        }
+        catch
+        {
+            linkedCts.Cancel();
+            while (bufferChannel.Reader.TryRead(out var pending))
+            {
+                ArrayPool<byte>.Shared.Return(pending.buffer);
+            }
+            throw;
+        }
         return hashAlgorithm.Hash;
     }
 
@@ -106,19 +125,24 @@ public static class FileHashHelper
 
         await foreach (var (buffer, bytesRead) in reader.ReadAllAsync(ct))
         {
-            hashAlgorithm.TransformBlock(buffer, 0, bytesRead, null, 0);
-            totalBytesProcessed += bytesRead;
-
-            // 报告进度
-            progress?.Report(new FileProcessProgress
+            try
             {
-                SourceFilePath = filePath,
-                DestinationFilePath = null, // 哈希计算没有目标文件
-                TotalBytes = totalBytes,
-                ProcessedBytes = totalBytesProcessed
-            });
+                hashAlgorithm.TransformBlock(buffer, 0, bytesRead, null, 0);
+                totalBytesProcessed += bytesRead;
 
-            ArrayPool<byte>.Shared.Return(buffer);
+                // 报告进度
+                progress?.Report(new FileProcessProgress
+                {
+                    SourceFilePath = filePath,
+                    DestinationFilePath = null, // 哈希计算没有目标文件
+                    TotalBytes = totalBytes,
+                    ProcessedBytes = totalBytesProcessed
+                });
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(buffer);
+            }
         }
 
         hashAlgorithm.TransformFinalBlock([], 0, 0);

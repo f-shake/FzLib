@@ -1,4 +1,4 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Data.Converters;
 using Avalonia.Media;
@@ -16,6 +16,14 @@ namespace FzLib.Avalonia.Converters
             double hh = (double)values[1];
             double w = (double)values[2];
             double h = (double)values[3];
+            double firstColumnWidth = 8;
+            if (parameter is string widthText &&
+                double.TryParse(widthText, NumberStyles.Float,
+                    culture ?? CultureInfo.InvariantCulture, out double parsedWidth) &&
+                parsedWidth >= 0)
+            {
+                firstColumnWidth = parsedWidth;
+            }
 
             Grid grid = new Grid()
             {
@@ -23,7 +31,7 @@ namespace FzLib.Avalonia.Converters
                 Height = h,
                 ColumnDefinitions =
                     {
-                        new ColumnDefinition(8,GridUnitType.Pixel),
+                        new ColumnDefinition(firstColumnWidth,GridUnitType.Pixel),
                         new ColumnDefinition(hw,GridUnitType.Pixel),
                         new ColumnDefinition(1,GridUnitType.Star),
                     },

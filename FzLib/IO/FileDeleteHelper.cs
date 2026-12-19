@@ -1,12 +1,13 @@
-﻿using System.Diagnostics;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Collections.Concurrent;
 
 namespace FzLib.IO;
 
 public static class FileDeleteHelper
 {
     private static readonly IFileDeleter deleter;
-    private static readonly Dictionary<string, bool> commandCache = new();
+    private static readonly ConcurrentDictionary<string, bool> commandCache = new();
     private static bool? linuxAvailable;
     private static bool? macOSAvailable;
 
@@ -67,7 +68,7 @@ public static class FileDeleteHelper
 
         string[] paths = Environment.GetEnvironmentVariable("PATH")?.Split(Path.PathSeparator) ?? Array.Empty<string>();
         exists = paths.Any(p => File.Exists(Path.Combine(p, command)));
-        commandCache[command] = exists;
+        commandCache.TryAdd(command, exists);
         return exists;
     }
 
@@ -169,16 +170,7 @@ public static class FileDeleteHelper
             }
 
             string command = GetTrashCommand();
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = command,
-                    Arguments = $"trash \"{path}\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
+            using var process = new Process { StartInfo = CreateLinuxTrashStartInfo(command, path) };
 
             process.Start();
             process.WaitForExit();
@@ -245,16 +237,7 @@ public static class FileDeleteHelper
                 throw new InvalidOperationException("回收站不可用");
             }
 
-            var process = new Process
-            {
-                StartInfo = new ProcessStartInfo
-                {
-                    FileName = "/usr/bin/osascript",
-                    Arguments = $"-e 'tell application \"Finder\" to delete POSIX file \"{path}\"'",
-                    UseShellExecute = false,
-                    CreateNoWindow = true
-                }
-            };
+            using var process = new Process { StartInfo = CreateMacOSTrashStartInfo(path) };
 
             process.Start();
             process.WaitForExit();
@@ -281,5 +264,44 @@ public static class FileDeleteHelper
             macOSAvailable = true;
             return true;
         }
+
+    }
+
+    private static ProcessStartInfo CreateLinuxTrashStartInfo(string command, string path)
+    {
+        ProcessStartInfo startInfo = new ProcessStartInfo
+        {
+            FileName = command,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        if (command == "gio")
+        {
+            startInfo.ArgumentList.Add("trash");
+        }
+        startInfo.ArgumentList.Add(path);
+        return startInfo;
+    }
+
+    private static ProcessStartInfo CreateMacOSTrashStartInfo(string path)
+    {
+        ProcessStartInfo startInfo = new ProcessStartInfo
+        {
+            FileName = "/usr/bin/osascript",
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("-e");
+        startInfo.ArgumentList.Add(
+            $"tell application \"Finder\" to delete POSIX file \"{EscapeAppleScript(path)}\"");
+        return startInfo;
+    }
+
+    private static string EscapeAppleScript(string text)
+    {
+        return text.Replace("\\", "\\\\")
+            .Replace("\"", "\\\"")
+            .Replace("\r", "\\r")
+            .Replace("\n", "\\n");
     }
 }

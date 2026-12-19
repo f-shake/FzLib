@@ -1,8 +1,10 @@
-﻿param(
+param(
     [switch]$w,  # Windows
     [switch]$l,  # Linux
     [switch]$m   # macOS
 )
+
+$ErrorActionPreference = 'Stop'
 
 try {
     $currentRuntime = ""
@@ -39,7 +41,8 @@ try {
         $s = -not $aot
         Write-Output "正在发布win-x64 (AOT: $aot)"
         dotnet publish FzLib.Samples -r win-x64 -c Release -o Publish/samples/win-x64 --self-contained true /p:PublishSingleFile=$s /p:PublishAot=$aot
-        rm Publish/samples/win-x64/*.pdb
+        if ($LASTEXITCODE -ne 0) { throw "win-x64 发布失败，退出代码 $LASTEXITCODE" }
+        rm Publish/samples/win-x64/*.pdb -ErrorAction SilentlyContinue
     }
 
     # 发布linux-x64
@@ -48,7 +51,8 @@ try {
         $s = -not $aot
         Write-Output "正在发布linux-x64 (AOT: $aot)"
         dotnet publish FzLib.Samples -r linux-x64 -c Release -o Publish/samples/linux-x64 --self-contained true /p:PublishSingleFile=$s /p:PublishAot=$aot
-        rm Publish/samples/linux-x64/*.pdb
+        if ($LASTEXITCODE -ne 0) { throw "linux-x64 发布失败，退出代码 $LASTEXITCODE" }
+        rm Publish/samples/linux-x64/*.pdb -ErrorAction SilentlyContinue
     }
 
     # 发布macos-x64
@@ -57,17 +61,19 @@ try {
         $s = -not $aot 
         Write-Output "正在发布macos-x64 (AOT: $aot)"
         dotnet publish FzLib.Samples -r osx-x64 -c Release -o Publish/samples/osx-x64 --self-contained true /p:PublishSingleFile=$s /p:PublishAot=$aot
-        rm Publish/samples/osx-x64/*.pdb
+        if ($LASTEXITCODE -ne 0) { throw "osx-x64 发布失败，退出代码 $LASTEXITCODE" }
+        rm Publish/samples/osx-x64/*.pdb -ErrorAction SilentlyContinue
     }
 
-    rm -Recurse -Force FzLib.Samples/obj/Release
-    rm -Recurse -Force FzLib.Avalonia/obj/Release
-    rm -Recurse -Force FzLib/obj/Release
+    rm -Recurse -Force FzLib.Samples/obj/Release -ErrorAction SilentlyContinue
+    rm -Recurse -Force FzLib.Avalonia/obj/Release -ErrorAction SilentlyContinue
+    rm -Recurse -Force FzLib/obj/Release -ErrorAction SilentlyContinue
     Write-Output "操作完成"
-    Invoke-Item Publish\Samples
+    Invoke-Item Publish/samples
     pause
 }
 catch {
-    Write-Error $_
+    Write-Error $_ -ErrorAction Continue
     pause
+    exit 1
 }

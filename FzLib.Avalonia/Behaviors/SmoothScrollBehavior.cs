@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -32,9 +33,12 @@ public class SmoothScrollBehavior : AvaloniaObject
         public double Velocity;
         public Stopwatch SW = new Stopwatch();
         public TimeSpan Last;
+        public bool Canceled;
+        public EventHandler<PointerWheelEventArgs> WheelHandler;
     }
 
     private static readonly ConcurrentDictionary<ScrollViewer, State> _states = new();
+    private static readonly ConditionalWeakTable<Control, EventHandler<RoutedEventArgs>> _loadedHandlers = new();
 
     static SmoothScrollBehavior()
     {
@@ -61,27 +65,38 @@ public class SmoothScrollBehavior : AvaloniaObject
         }
         else
         {
-            // DataGrid、ListBox、TextBox… 模板里都带 ScrollViewer
-            // 引用 System.Reactive 并使用扩展方法，自动将Lambda转IObservable<>
-            // ctrl.GetObservable(Visual.IsVisibleProperty).Subscribe(_ =>
-            // {
-            //     var inner = ctrl.FindDescendantOfType<ScrollViewer>();
-            //     if (inner != null)
-            //         Hook(inner);
-            // });
-            ctrl.Loaded += (s, e) =>
+            if (!_loadedHandlers.TryGetValue(ctrl, out var loadedHandler))
+            {
+                loadedHandler = (s, e) =>
+                {
+                    var inner = ctrl.FindDescendantOfType<ScrollViewer>();
+                    if (inner != null)
+                    {
+                        Hook(inner);
+                    }
+                };
+                _loadedHandlers.Add(ctrl, loadedHandler);
+                ctrl.Loaded += loadedHandler;
+            }
+
+            if (ctrl.IsLoaded)
             {
                 var inner = ctrl.FindDescendantOfType<ScrollViewer>();
                 if (inner != null)
                 {
                     Hook(inner);
                 }
-            };
+            }
         }
     }
 
     private static void Detach(Control ctrl)
     {
+        if (_loadedHandlers.TryGetValue(ctrl, out var loadedHandler))
+        {
+            ctrl.Loaded -= loadedHandler;
+            _loadedHandlers.Remove(ctrl);
+        }
         if (ctrl is ScrollViewer sv)
             Unhook(sv);
         else if (ctrl.FindDescendantOfType<ScrollViewer>() is ScrollViewer inner)
@@ -95,19 +110,24 @@ public class SmoothScrollBehavior : AvaloniaObject
             return;
 
         var state = new State();
+        state.WheelHandler = (s, e) => OnWheel(sv, e, state);
         _states[sv] = state;
 
         // handledEventsToo: true 确保能拦截已处理滚轮
         sv.AddHandler(InputElement.PointerWheelChangedEvent,
-            (s, e) => OnWheel(sv, e, state),
+            state.WheelHandler,
             RoutingStrategies.Tunnel | RoutingStrategies.Bubble,
             handledEventsToo: true);
     }
 
     private static void Unhook(ScrollViewer sv)
     {
-        _states.TryRemove(sv, out _);
-        // 不必移除 handler，因为 Behavior 生命周期同控件
+        if (_states.TryRemove(sv, out State state))
+        {
+            state.Canceled = true;
+            state.Velocity = 0;
+            sv.RemoveHandler(InputElement.PointerWheelChangedEvent, state.WheelHandler);
+        }
     }
 
     /// <summary>
@@ -136,6 +156,10 @@ public class SmoothScrollBehavior : AvaloniaObject
         //因此，需要判断滚轮事件是否来自被附加的ScrollViewer，如果不是，需要判断内部的ScrollViewer是否滚动到位。
         //如果已经滚动到位，则外部可以继续滚动，否则不进行处理。
         var scrollViewersInnerToOuter = c.GetVisualAncestors().OfType<ScrollViewer>().ToList();
+        if (scrollViewersInnerToOuter.Count == 0)
+        {
+            return;
+        }
         bool canSmooth = true;
         if (scrollViewersInnerToOuter[0] != sv)
         {
@@ -179,6 +203,15 @@ public class SmoothScrollBehavior : AvaloniaObject
 
         void Loop()
         {
+            if (state.Canceled ||
+                !_states.TryGetValue(sv, out State currentState) ||
+                !ReferenceEquals(currentState, state))
+            {
+                state.InertiaRunning = false;
+                state.Velocity = 0;
+                return;
+            }
+
             var now = state.SW.Elapsed;
             var dt = (now - state.Last).TotalMilliseconds;
             state.Last = now;

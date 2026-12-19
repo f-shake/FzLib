@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -12,6 +12,15 @@ namespace FzLib.Collections
         /// <param name="batchSize">每块的大小</param>
         public static IEnumerable<List<T>> Batch<T>(this IEnumerable<T> source, int batchSize)
         {
+            if (source == null)
+            {
+                throw new ArgumentNullException(nameof(source));
+            }
+            if (batchSize <= 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(batchSize), "每块的大小必须大于0");
+            }
+
             List<T> batch = new List<T>(batchSize);
             foreach (var item in source)
             {

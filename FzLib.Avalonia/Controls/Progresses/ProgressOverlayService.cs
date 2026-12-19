@@ -1,4 +1,4 @@
-﻿using Avalonia.Threading;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -127,6 +127,12 @@ namespace FzLib.Avalonia.Controls
         public void Unregister()
         {
             hasRegistered = false;
+            setCancelable = null;
+            setCancelCommand = null;
+            setDelay = null;
+            setMessage = null;
+            setTitle = null;
+            setVisible = null;
         }
 
         public async Task WithOverlayAsync(Func<Task> task, Func<Exception, Task> onError = null,
@@ -154,7 +160,7 @@ namespace FzLib.Avalonia.Controls
             }
             finally
             {
-                setVisible(false);
+                setVisible?.Invoke(false);
             }
         }
 
@@ -201,7 +207,7 @@ namespace FzLib.Avalonia.Controls
             }
             finally
             {
-                setVisible(false);
+                setVisible?.Invoke(false);
             }
         }
 
@@ -240,7 +246,7 @@ namespace FzLib.Avalonia.Controls
             }
             finally
             {
-                setVisible(false);
+                setVisible?.Invoke(false);
             }
         }
 

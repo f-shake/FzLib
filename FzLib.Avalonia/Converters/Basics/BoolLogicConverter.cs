@@ -1,7 +1,8 @@
-﻿using Avalonia.Data.Converters;
+using Avalonia.Data.Converters;
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using Avalonia;
 
 namespace FzLib.Avalonia.Converters
@@ -38,10 +39,12 @@ namespace FzLib.Avalonia.Converters
                 return false;
             }
 
+            List<bool> booleanValues = new List<bool>(values.Count);
             for (int i = 0; i < values.Count; i++)
             {
-                if (values[i] is bool)
+                if (values[i] is bool boolValue)
                 {
+                    booleanValues.Add(boolValue);
                     continue;
                 }
 
@@ -54,10 +57,10 @@ namespace FzLib.Avalonia.Converters
                         case NullOrUnsetHandling.ReturnFalse:
                             return false;
                         case NullOrUnsetHandling.SeenAsTrue:
-                            values[i] = true;
+                            booleanValues.Add(true);
                             break;
                         case NullOrUnsetHandling.SeenAsFalse:
-                            values[i] = false;
+                            booleanValues.Add(false);
                             break;
                         case NullOrUnsetHandling.ThrowException:
                             throw new ArgumentException($"values[{i}]为空", nameof(values));
@@ -71,29 +74,16 @@ namespace FzLib.Avalonia.Converters
                 throw new ArgumentException($"values[{i}]不为bool类型", nameof(values));
             }
 
-            bool result = (bool)values[0];
-            for (int i = 1; i < values.Count; i++)
+            return Operator switch
             {
-                bool current = (bool)values[i];
-                result = Operator switch
-                {
-                    LogicalOperator.And => result && current,
-                    LogicalOperator.Or => result || current,
-                    LogicalOperator.Nor => !(result || current),
-                    LogicalOperator.Xor => result ^ current,
-                    LogicalOperator.Nand => !(result && current),
-                    LogicalOperator.Xnor => !(result ^ current),
-                    _ => throw new ArgumentOutOfRangeException()
-                };
-            }
-
-            // 对于 Nor 和 Nand，我们需要在最后取反
-            if (Operator is LogicalOperator.Nor or LogicalOperator.Nand)
-            {
-                result = !result;
-            }
-
-            return result;
+                LogicalOperator.And => booleanValues.All(v => v),
+                LogicalOperator.Or => booleanValues.Any(v => v),
+                LogicalOperator.Nor => !booleanValues.Any(v => v),
+                LogicalOperator.Xor => booleanValues.Aggregate(false, (a, b) => a ^ b),
+                LogicalOperator.Nand => !booleanValues.All(v => v),
+                LogicalOperator.Xnor => !booleanValues.Aggregate(false, (a, b) => a ^ b),
+                _ => throw new ArgumentOutOfRangeException(nameof(Operator))
+            };
         }
 
         public object[] ConvertBack(object value, Type[] targetTypes, object parameter, CultureInfo culture)

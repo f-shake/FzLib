@@ -3,5 +3,6 @@
         <Nullable>disable</Nullable>
         <FzLibVersion>3.4.0-rc.3</FzLibVersion>
         <AvaloniaVersion>12.2.0</AvaloniaVersion>
+        <FzLibTempDirectory>$([System.IO.Path]::GetTempPath())</FzLibTempDirectory>
     </PropertyGroup>
 </Project>

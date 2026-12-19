@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Data;
 using Avalonia.Input;
@@ -137,7 +137,10 @@ public partial class FilePickerTextBox : UserControl
         {
             return;
         }
-        var files = e.DataTransfer.TryGetFiles()?.Select(p => p.TryGetLocalPath()).ToList();
+        var files = e.DataTransfer.TryGetFiles()?
+            .Select(p => p?.TryGetLocalPath())
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToList();
         if (files is null or { Count: 0 })
         {
             return;
@@ -226,15 +229,28 @@ public partial class FilePickerTextBox : UserControl
     private bool CanDrop(DragEventArgs e)
     {
         var files = e.DataTransfer.TryGetFiles();
-        if (files.Length == 0)
+        if (files is null || files.Length == 0)
         {
             return false;
         }
 
-        var fileAttributes = files
-            .Select(p => p.TryGetLocalPath())
-            .Select(File.GetAttributes)
-            .ToList();
+        var fileAttributes = new List<FileAttributes>();
+        foreach (var file in files)
+        {
+            string path = file?.TryGetLocalPath();
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                return false;
+            }
+            try
+            {
+                fileAttributes.Add(File.GetAttributes(path));
+            }
+            catch
+            {
+                return false;
+            }
+        }
 
         if (Type == PickerType.SaveFile && fileAttributes.Count > 1)
         {

@@ -26,23 +26,55 @@ public class CancelableTaskButton : Button
     public static readonly StyledProperty<IAsyncRelayCommand> TaskCommandProperty =
         AvaloniaProperty.Register<CancelableTaskButton, IAsyncRelayCommand>(nameof(TaskCommand));
 
-    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
-    {
-        base.OnPropertyChanged(change);
-        if (change.Property == TaskCommandProperty)
+        protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
         {
-            if (change.NewValue is IAsyncRelayCommand cmd)
+            base.OnPropertyChanged(change);
+            if (change.Property == TaskCommandProperty)
             {
-                Command = cmd;
-                cmd.PropertyChanged += TaskCommandOnPropertyChanged;
-            }
+                if (change.OldValue is IAsyncRelayCommand old)
+                {
+                    old.PropertyChanged -= TaskCommandOnPropertyChanged;
+                }
 
-            if (change.OldValue is IAsyncRelayCommand old)
+                if (change.NewValue is IAsyncRelayCommand cmd)
+                {
+                    Command = cmd;
+                    cmd.PropertyChanged += TaskCommandOnPropertyChanged;
+                    if (cmd.IsRunning)
+                    {
+                        Command = CancelCommand;
+                        Content = CancelContent;
+                    }
+                    else
+                    {
+                        Content = ExecuteContent;
+                    }
+                }
+                else
+                {
+                    Command = null;
+                    Content = ExecuteContent;
+                }
+            }
+            else if (change.Property == ExecuteContentProperty)
             {
-                old.PropertyChanged -= TaskCommandOnPropertyChanged;
+                if (TaskCommand == null || !TaskCommand.IsRunning)
+                {
+                    Content = change.NewValue;
+                }
+            }
+            else if (change.Property == CancelContentProperty)
+            {
+                if (TaskCommand?.IsRunning == true)
+                {
+                    Content = change.NewValue;
+                }
+            }
+            else if (change.Property == CancelCommandProperty && TaskCommand?.IsRunning == true)
+            {
+                Command = CancelCommand;
             }
         }
-    }
 
     private void TaskCommandOnPropertyChanged(object sender, PropertyChangedEventArgs e)
     {

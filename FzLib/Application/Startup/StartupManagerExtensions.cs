@@ -1,5 +1,6 @@
 using System;
 using System.Diagnostics;
+using System.Linq;
 using Microsoft.Extensions.DependencyInjection;
 using System.Runtime.InteropServices;
 
@@ -9,6 +10,11 @@ namespace FzLib.Application.Startup
     {
         public static IServiceCollection TryAddStartupManager(this IServiceCollection services)
         {
+            if (services.Any(d => d.ServiceType == typeof(IStartupManager)))
+            {
+                return services;
+            }
+
             if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) ||
                 RuntimeInformation.IsOSPlatform(OSPlatform.Linux) || RuntimeInformation.IsOSPlatform(OSPlatform.OSX))
             {

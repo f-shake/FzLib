@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
@@ -38,25 +38,23 @@ namespace FzLib.Avalonia.Dialogs
 
         public void Close()
         {
-            if (tcs == null)
-            {
-                throw new Exception($"还未调用{nameof(ShowDialog)}");
-            }
-
-            HideAndRemoveSelf();
-
-            tcs.SetResult(null);
+            Close(null);
         }
 
         public void Close(object result)
         {
-            if (tcs == null)
+            TaskCompletionSource<object> source = tcs;
+            if (source == null)
             {
                 throw new Exception($"还未调用{nameof(ShowDialog)}");
             }
 
+            if (!source.TrySetResult(result))
+            {
+                return;
+            }
+
             HideAndRemoveSelf();
-            tcs.SetResult(result);
         }
 
         public async Task<T> ShowDialog<T>(Grid container, DialogHost dialogHost)

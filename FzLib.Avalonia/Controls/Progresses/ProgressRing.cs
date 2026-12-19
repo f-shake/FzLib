@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls.Primitives;
 using System;
 
@@ -60,7 +60,17 @@ namespace FzLib.Avalonia.Controls
         protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
         {
             base.OnApplyTemplate(e);
-            double maxSideLength = Math.Min(this.Width, this.Height);
+            UpdateGeometry();
+            UpdateVisualStates();
+        }
+
+        private void UpdateGeometry()
+        {
+            double maxSideLength = Math.Min(Bounds.Width, Bounds.Height);
+            if (double.IsNaN(maxSideLength))
+            {
+                return;
+            }
             double ellipseDiameter = 0.1 * maxSideLength;
             if (maxSideLength <= 40)
             {
@@ -70,7 +80,6 @@ namespace FzLib.Avalonia.Controls
             EllipseDiameter = ellipseDiameter;
             MaxSideLength = maxSideLength;
             EllipseOffset = new Thickness(0, maxSideLength / 2 - ellipseDiameter, 0, 0);
-            UpdateVisualStates();
         }
 
         protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -79,6 +88,11 @@ namespace FzLib.Avalonia.Controls
 
             if (change.Property == IsActiveProperty)
             {
+                UpdateVisualStates();
+            }
+            else if (change.Property == BoundsProperty)
+            {
+                UpdateGeometry();
                 UpdateVisualStates();
             }
         }

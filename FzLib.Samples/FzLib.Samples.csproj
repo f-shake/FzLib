@@ -9,11 +9,11 @@
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Debug|AnyCPU' ">
-    <OutputPath>$(Temp)\$(AssemblyName)\Debug</OutputPath>
+    <OutputPath>$(FzLibTempDirectory)$(AssemblyName)/Debug</OutputPath>
   </PropertyGroup>
 
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
-    <OutputPath>$(Temp)\$(AssemblyName)\Release</OutputPath>
+    <OutputPath>$(FzLibTempDirectory)$(AssemblyName)/Release</OutputPath>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -28,38 +28,6 @@
   </ItemGroup>-->
 
   <ItemGroup>
-    <Compile Update="Controls\Forms\StackFormItemGroup.axaml.cs">
-      <DependentUpon>StackFormItemGroup.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Controls\Forms\WrapFormItemGroup.axaml.cs">
-      <DependentUpon>WrapFormItemGroup.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Controls\Windows\WindowButtons.axaml.cs">
-      <DependentUpon>WindowButtons.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Test\Views\BehaviorPanel.axaml.cs">
-      <DependentUpon>BehaviorPanel.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Dialogs\Presets\CheckBoxDialog.axaml.cs">
-      <DependentUpon>CheckBoxDialog.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Dialogs\Presets\InputDialog.axaml.cs">
-      <DependentUpon>InputDialog.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Dialogs\Presets\MessageDialog.axaml.cs">
-      <DependentUpon>MessageDialog.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
-    <Compile Update="Dialogs\Presets\SelectItemDialog.axaml.cs">
-      <DependentUpon>SelectItemDialog.axaml</DependentUpon>
-      <SubType>Code</SubType>
-    </Compile>
     <Compile Update="Views\IdentityPanel.axaml.cs">
       <DependentUpon>IdentityPanel.axaml</DependentUpon>
     </Compile>
@@ -76,12 +44,6 @@
       <SubType>Code</SubType>
     </Compile>
   </ItemGroup>
-
-  <ItemGroup>
-    <None Remove="Dialogs\ProgressRing.xaml" />
-  </ItemGroup>
-
-
 
   <ItemGroup>
     <PackageReference Include="Avalonia.Desktop" />

@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Microsoft.Extensions.DependencyInjection;
 using System;
@@ -20,14 +20,23 @@ namespace FzLib.Avalonia.DependencyInjection
         public static readonly AttachedProperty<Type> ViewModelTypeProperty =
             AvaloniaProperty.RegisterAttached<ViewModelInjection, Control, Type>("ViewModelType", coerce: (d, v) =>
             {
+                if (d is Control c)
+                {
+                    if (v == null)
+                    {
+                        c.DataContext = null;
+                        return null;
+                    }
+                }
+
                 if (serviceProvider == null)
                 {
                     throw new ArgumentNullException(nameof(serviceProvider));
                 }
 
-                if (d is Control c)
+                if (d is Control control)
                 {
-                    c.DataContext = serviceProvider.GetRequiredService(v);
+                    control.DataContext = serviceProvider.GetRequiredService(v);
                 }
 
                 return v;

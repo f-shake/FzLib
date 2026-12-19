@@ -1,4 +1,4 @@
-﻿using Avalonia;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -38,6 +38,8 @@ public partial class WindowButtons : TemplatedControl
 
     private bool isWindowNormal = default;
     private CornerRadius rightTopCornerRadius = default;
+    private Window window;
+    private EventHandler<AvaloniaPropertyChangedEventArgs> windowPropertyChangedHandler;
 
     public WindowButtons()
     {
@@ -69,6 +71,7 @@ public partial class WindowButtons : TemplatedControl
 
     protected override void OnApplyTemplate(TemplateAppliedEventArgs e)
     {
+        DetachTemplateHandlers();
         base.OnApplyTemplate(e);
         btnClose = e.NameScope.Find<Button>("PART_CloseButton") ?? throw new Exception("未找到PART_CloseButton");
         btnResize = e.NameScope.Find<Button>("PART_ResizeButton") ?? throw new Exception("未找到PART_ResizeButton");
@@ -80,19 +83,44 @@ public partial class WindowButtons : TemplatedControl
 
         if (TopLevel.GetTopLevel(this) is Window win)
         {
+            window = win;
             UpdateIsMaximized(win);
-
-            win.PropertyChanged += (s, e2) =>
-            {
-                if (e2.Property == Window.WindowStateProperty)
-                {
-                    UpdateIsMaximized(win);
-                }
-            };
+            windowPropertyChangedHandler = WindowPropertyChanged;
+            win.PropertyChanged += windowPropertyChangedHandler;
         }
         else
         {
             throw new NotSupportedException("TopLevel必须是Window");
+        }
+    }
+
+    private void DetachTemplateHandlers()
+    {
+        if (btnClose != null)
+        {
+            btnClose.Click -= CloseButton_Click;
+        }
+        if (btnResize != null)
+        {
+            btnResize.Click -= ResizeButton_Click;
+        }
+        if (btnMinimize != null)
+        {
+            btnMinimize.Click -= MinimizeButton_Click;
+        }
+        if (window != null && windowPropertyChangedHandler != null)
+        {
+            window.PropertyChanged -= windowPropertyChangedHandler;
+        }
+        window = null;
+        windowPropertyChangedHandler = null;
+    }
+
+    private void WindowPropertyChanged(object sender, AvaloniaPropertyChangedEventArgs e)
+    {
+        if (e.Property == Window.WindowStateProperty && sender is Window win)
+        {
+            UpdateIsMaximized(win);
         }
     }
 

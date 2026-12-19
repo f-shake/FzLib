@@ -1,4 +1,4 @@
-﻿namespace FzLib.Text
+namespace FzLib.Text
 {
     public static class StringExtension
     {
@@ -64,6 +64,7 @@
 
         public static string[] SplitLines(this string str, bool removeEmptyLine = true)
         {
+            ArgumentNullException.ThrowIfNull(str);
             return str.Split(["\r\n", "\n", "\r"],
                 removeEmptyLine ? StringSplitOptions.RemoveEmptyEntries : StringSplitOptions.None);
         }

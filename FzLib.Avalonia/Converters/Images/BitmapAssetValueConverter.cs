@@ -27,7 +27,15 @@ public class BitmapAssetValueConverter : IValueConverter
 
         if (value is string filePath)
         {
-            var file = new FileInfo(filePath);
+            FileInfo file;
+            try
+            {
+                file = new FileInfo(filePath);
+            }
+            catch (Exception) when (ReturnNullIfError)
+            {
+                return null;
+            }
             if (!file.Exists)
             {
                 return ReturnNullIfError ? null : throw new FileNotFoundException(file.FullName);

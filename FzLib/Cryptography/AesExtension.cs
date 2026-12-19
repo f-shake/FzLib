@@ -1,4 +1,4 @@
-﻿using FzLib;
+using FzLib;
 using FzLib.IO;
 using System;
 using System.Collections.Generic;
@@ -94,6 +94,20 @@ namespace FzLib.Cryptography
                 hasher?.TransformFinalBlock([], 0, 0);
                 var hash = hasher?.Hash;
 
+                if (totalRead > 0)
+                {
+                    // 密文含填充，直到读完才知道明文的准确总长度；用最后一次报告修正分母。
+                    progress?.Report(new FileProcessProgress
+                    {
+                        SourceFilePath = sourcePath,
+                        DestinationFilePath = targetPath,
+                        TotalBytes = totalRead,
+                        ProcessedBytes = totalRead
+                    });
+                }
+
+                // 先关闭目标流，避免流释放时刷新元数据覆盖随后设置的文件属性。
+                await streamTarget.DisposeAsync();
                 try
                 {
                     File.SetAttributes(targetPath, File.GetAttributes(sourcePath));
@@ -121,6 +135,7 @@ namespace FzLib.Cryptography
             {
                 throw new Exception("iv应当为空表示自动生成，或提供一个长度为16的字符数组");
             }
+            aes.IV = iv;
 
             using ICryptoTransform encryptor = aes.CreateEncryptor();
             byte[] ciphertext = encryptor.TransformFinalBlock(plaintext, 0, plaintext.Length);
@@ -192,6 +207,8 @@ namespace FzLib.Cryptography
 
                 await cryptoStream.FlushAsync(cancellationToken);
                 await cryptoStream.FlushFinalBlockAsync(cancellationToken);
+                // 先关闭封装目标流的加密流，再设置属性，避免关闭时重新置位。
+                await cryptoStream.DisposeAsync();
 
                 try
                 {
@@ -254,6 +271,17 @@ namespace FzLib.Cryptography
             }
 
             hasher.TransformFinalBlock([], 0, 0);
+            if (totalRead > 0)
+            {
+                // 与解密文件路径保持一致：最后一次报告使用明文总长度。
+                progress?.Report(new FileProcessProgress
+                {
+                    SourceFilePath = sourcePath,
+                    DestinationFilePath = null,
+                    TotalBytes = totalRead,
+                    ProcessedBytes = totalRead
+                });
+            }
             return hasher.Hash;
 
         }

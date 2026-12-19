@@ -36,7 +36,7 @@ public partial class EditableString : NotifyPropertyChangedBase
         return editable?.Value;
     }
 
-    public override string ToString() => Value;
+    public override string ToString() => Value ?? string.Empty;
 
     public class JsonConverter : JsonConverter<EditableString>
     {

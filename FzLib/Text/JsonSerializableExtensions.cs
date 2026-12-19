@@ -48,7 +48,7 @@ public static class JsonSerializableExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(factory.FileName);
         if (!File.Exists(factory.FileName))
         {
-            throw new FileNotFoundException($"文件{factory.FileName}不存在");
+            throw new FileNotFoundException($"文件{factory.FileName}不存在", factory.FileName);
         }
         string json = File.ReadAllText(factory.FileName);
         ArgumentException.ThrowIfNullOrWhiteSpace(json);
@@ -76,7 +76,7 @@ public static class JsonSerializableExtensions
         ArgumentException.ThrowIfNullOrWhiteSpace(factory.FileName);
         if (!File.Exists(factory.FileName))
         {
-            throw new FileNotFoundException($"文件{factory.FileName}不存在");
+            throw new FileNotFoundException($"文件{factory.FileName}不存在", factory.FileName);
         }
         string json = await File.ReadAllTextAsync(factory.FileName, ct);
         ArgumentException.ThrowIfNullOrWhiteSpace(json);

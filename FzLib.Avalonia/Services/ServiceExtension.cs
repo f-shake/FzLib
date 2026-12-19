@@ -1,10 +1,10 @@
-﻿using Avalonia.Controls;
+using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
 using FzLib.Avalonia.Controls;
 using FzLib.Avalonia.Dialogs;
 using Microsoft.Extensions.DependencyInjection;
 using System;
-using System.Diagnostics.CodeAnalysis;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
@@ -96,7 +96,9 @@ namespace FzLib.Avalonia.Services
             }
 
             // 如果没有活动窗口，等待窗口激活事件
-            var tcs = new TaskCompletionSource<global::Avalonia.Controls.TopLevel>();
+            var tcs = new TaskCompletionSource<global::Avalonia.Controls.TopLevel>(
+                TaskCreationOptions.RunContinuationsAsynchronously);
+            cancellationToken.ThrowIfCancellationRequested();
 
             void Handler(object sender, EventArgs e)
             {
@@ -106,16 +108,29 @@ namespace FzLib.Avalonia.Services
                 }
             }
 
+            var subscribedWindows = new HashSet<Window>();
+            IDisposable windowOpenedSubscription = null;
             try
             {
                 // 监听所有窗口的激活事件
+                var subscription = Window.WindowOpenedEvent.Raised.Subscribe(eventData =>
+                {
+                    if (eventData.Item1 is Window window && subscribedWindows.Add(window))
+                    {
+                        window.Activated += Handler;
+                    }
+                });
+                windowOpenedSubscription = subscription;
                 foreach (var window in lifetime.Windows)
                 {
-                    window.Activated += Handler;
+                    if (subscribedWindows.Add(window))
+                    {
+                        window.Activated += Handler;
+                    }
                 }
 
-                // 设置超时和取消
-                cancellationToken.Register(() => tcs.TrySetResult(null));
+                using CancellationTokenRegistration registration =
+                    cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
 
                 // 再次检查避免竞态条件
                 activeWindow = lifetime.Windows.FirstOrDefault(w => w.IsActive);
@@ -128,7 +143,8 @@ namespace FzLib.Avalonia.Services
             }
             finally
             {
-                foreach (var window in lifetime.Windows)
+                windowOpenedSubscription?.Dispose();
+                foreach (var window in subscribedWindows)
                 {
                     window.Activated -= Handler;
                 }

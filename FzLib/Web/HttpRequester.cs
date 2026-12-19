@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Net.Http;
@@ -43,7 +43,7 @@ namespace FzLib.Web
         public Task<T> GetObjectAsync<T>(string endpoint, JsonTypeInfo<T> jsonTypeInfo,
             ICollection<(string Key, string Value)> query, CancellationToken ct = default) where T : class
         {
-            var queries = query.Select(p => $"{p.Key}={p.Value}");
+            ArgumentNullException.ThrowIfNull(query);
             var queryString = query.Count == 0
                 ? string.Empty
                 : "?" + string.Join('&', query.Select(p => $"{p.Key}={Uri.EscapeDataString(p.Value)}"));
@@ -54,13 +54,10 @@ namespace FzLib.Web
         public async Task<T> GetObjectAsync<T>(string endpoint, JsonTypeInfo<T> jsonTypeInfo,
             CancellationToken ct = default)
         {
-            var obj = await GetAsync(endpoint, ct);
-            if (obj == null)
-            {
-                throw new Exception("请求的资源返回为空");
-            }
-
-            await using var responseStream = await obj.ReadAsStreamAsync(ct);
+            OnSending();
+            using var response = await HttpGetAsync(endpoint, ct);
+            await ProcessError(response, endpoint);
+            await using var responseStream = await response.Content.ReadAsStreamAsync(ct);
             return await JsonSerializer.DeserializeAsync(responseStream, jsonTypeInfo, ct);
         }
 
@@ -73,14 +70,14 @@ namespace FzLib.Web
             ArgumentNullException.ThrowIfNull(jsonTypeInfo);
             var jsonContent = new StringContent(JsonSerializer.Serialize(data, jsonTypeInfo), Encoding.UTF8,
                 "application/json");
-            var response = await HttpPostAsync(endpoint, jsonContent, ct);
+            using var response = await HttpPostAsync(endpoint, jsonContent, ct);
             await ProcessError(response, endpoint);
         }
 
         public async Task PostAsync(string endpoint, CancellationToken ct = default)
         {
             OnSending();
-            var response = await HttpPostAsync(endpoint, null, ct);
+            using var response = await HttpPostAsync(endpoint, null, ct);
             await ProcessError(response, endpoint);
         }
 
@@ -94,16 +91,10 @@ namespace FzLib.Web
             ArgumentNullException.ThrowIfNull(jsonDataTypeInfo);
             var jsonContent = new StringContent(JsonSerializer.Serialize(data, jsonDataTypeInfo), Encoding.UTF8,
                 "application/json");
-            var response = await HttpPostAsync(endpoint, jsonContent, ct);
+            using var response = await HttpPostAsync(endpoint, jsonContent, ct);
 
             await ProcessError(response, endpoint);
-            if (response.Content.Headers.ContentLength is null or 0)
-            {
-                return default;
-            }
-
-            return await JsonSerializer.DeserializeAsync(await response.Content.ReadAsStreamAsync(ct),
-                jsonResultTypeInfo, ct);
+            return await DeserializeResponseAsync(response, jsonResultTypeInfo, ct);
         }
 
         public async Task<TResult> PostAsync<TResult>(string endpoint, JsonTypeInfo<TResult> jsonResultTypeInfo,
@@ -112,16 +103,31 @@ namespace FzLib.Web
             OnSending();
             ArgumentException.ThrowIfNullOrWhiteSpace(endpoint);
             ArgumentNullException.ThrowIfNull(jsonResultTypeInfo);
-            var response = await HttpPostAsync(endpoint, null, ct);
+            using var response = await HttpPostAsync(endpoint, null, ct);
 
             await ProcessError(response, endpoint);
-            if (response.Content.Headers.ContentLength is null or 0)
+            return await DeserializeResponseAsync(response, jsonResultTypeInfo, ct);
+        }
+
+        private static async Task<TResult> DeserializeResponseAsync<TResult>(HttpResponseMessage response,
+            JsonTypeInfo<TResult> jsonResultTypeInfo, CancellationToken ct)
+        {
+            if (response.Content.Headers.ContentLength == 0)
             {
                 return default;
             }
 
-            return await JsonSerializer.DeserializeAsync(await response.Content.ReadAsStreamAsync(ct),
-                jsonResultTypeInfo, ct);
+            if (response.Content.Headers.ContentLength is null)
+            {
+                // chunked响应没有长度头，必须读取内容才能区分空响应和正常JSON。
+                byte[] content = await response.Content.ReadAsByteArrayAsync(ct);
+                return content.Length == 0
+                    ? default
+                    : JsonSerializer.Deserialize(content, jsonResultTypeInfo);
+            }
+
+            await using var responseStream = await response.Content.ReadAsStreamAsync(ct);
+            return await JsonSerializer.DeserializeAsync(responseStream, jsonResultTypeInfo, ct);
         }
 
         protected virtual void OnSending()
@@ -154,27 +160,6 @@ namespace FzLib.Web
                 $"{(int)response.StatusCode} {response.StatusCode}（{url}）：{message}", response.StatusCode);
         }
 
-        private async Task<HttpContent> GetAsync(string endpoint, CancellationToken ct = default)
-        {
-            OnSending();
-
-            HttpResponseMessage response = await HttpGetAsync(endpoint, ct);
-
-
-            if (response.IsSuccessStatusCode)
-            {
-                return response.Content;
-            }
-
-            if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
-            {
-                return null;
-            }
-
-            await ProcessError(response, endpoint);
-            throw new Exception("未知错误");
-        }
-
         private string GetUrl(string endpoint)
         {
             return string.IsNullOrWhiteSpace(BaseUrl) ? endpoint : ($"{BaseUrl.TrimEnd('/')}/{endpoint}");
@@ -186,6 +171,10 @@ namespace FzLib.Web
             {
                 HttpResponseMessage response = await httpClient.GetAsync(GetUrl(endpoint), ct);
                 return response;
+            }
+            catch (TaskCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch (TaskCanceledException ex)
             {
@@ -200,6 +189,10 @@ namespace FzLib.Web
             {
                 HttpResponseMessage response = await httpClient.PostAsync(GetUrl(endpoint), content, ct);
                 return response;
+            }
+            catch (TaskCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch (TaskCanceledException ex)
             {
