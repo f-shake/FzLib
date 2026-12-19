@@ -245,6 +245,71 @@
                             </VisualLayerManager>
                         </DockPanel>
                     </Border>
+                    <!--
+                        覆盖阴影留白和可见边框内侧的透明缩放热区。
+                        它们与Win32原生缩放区相接，鼠标移出窗口时不会经过不可缩放的间隙。
+                    -->
+                    <Grid
+                        Name="PART_ResizeGrips"
+                        IsVisible="{TemplateBinding IsResizeGripVisible}">
+                        <!-- 先放四边，再放四角，保证角优先。 -->
+                        <Border
+                            Height="{TemplateBinding ResizeGripThickness}"
+                            VerticalAlignment="Top"
+                            Background="Transparent"
+                            Cursor="TopSide"
+                            WindowDecorationProperties.ElementRole="ResizeN" />
+                        <Border
+                            Height="{TemplateBinding ResizeGripThickness}"
+                            VerticalAlignment="Bottom"
+                            Background="Transparent"
+                            Cursor="BottomSide"
+                            WindowDecorationProperties.ElementRole="ResizeS" />
+                        <Border
+                            Width="{TemplateBinding ResizeGripThickness}"
+                            HorizontalAlignment="Left"
+                            Background="Transparent"
+                            Cursor="LeftSide"
+                            WindowDecorationProperties.ElementRole="ResizeW" />
+                        <Border
+                            Width="{TemplateBinding ResizeGripThickness}"
+                            HorizontalAlignment="Right"
+                            Background="Transparent"
+                            Cursor="RightSide"
+                            WindowDecorationProperties.ElementRole="ResizeE" />
+                        <Border
+                            Width="{TemplateBinding ResizeCornerGripThickness}"
+                            Height="{TemplateBinding ResizeCornerGripThickness}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Background="Transparent"
+                            Cursor="TopLeftCorner"
+                            WindowDecorationProperties.ElementRole="ResizeNW" />
+                        <Border
+                            Width="{TemplateBinding ResizeCornerGripThickness}"
+                            Height="{TemplateBinding ResizeCornerGripThickness}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Top"
+                            Background="Transparent"
+                            Cursor="TopRightCorner"
+                            WindowDecorationProperties.ElementRole="ResizeNE" />
+                        <Border
+                            Width="{TemplateBinding ResizeCornerGripThickness}"
+                            Height="{TemplateBinding ResizeCornerGripThickness}"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Bottom"
+                            Background="Transparent"
+                            Cursor="BottomLeftCorner"
+                            WindowDecorationProperties.ElementRole="ResizeSW" />
+                        <Border
+                            Width="{TemplateBinding ResizeCornerGripThickness}"
+                            Height="{TemplateBinding ResizeCornerGripThickness}"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Background="Transparent"
+                            Cursor="BottomRightCorner"
+                            WindowDecorationProperties.ElementRole="ResizeSE" />
+                    </Grid>
                 </Panel>
             </ControlTemplate>
         </Setter>

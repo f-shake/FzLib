@@ -63,7 +63,7 @@ namespace FzLib.Cryptography
                     FileShare.None, bufferLength, useAsync: true);
 
                 byte[] iv = new byte[manager.BlockSize / 8];
-                await streamSource.ReadAsync(iv, cancellationToken);
+                await streamSource.ReadExactlyAsync(iv, cancellationToken);
                 manager.IV = iv;
 
                 await using var cryptoStream = new CryptoStream(streamSource, manager.CreateDecryptor(),
@@ -227,7 +227,7 @@ namespace FzLib.Cryptography
                 FileShare.Read, bufferLength, useAsync: true);
 
             byte[] iv = new byte[manager.BlockSize / 8];
-            await streamSource.ReadAsync(iv, cancellationToken);
+            await streamSource.ReadExactlyAsync(iv, cancellationToken);
             manager.IV = iv;
 
             await using var cryptoStream = new CryptoStream(streamSource, manager.CreateDecryptor(),
@@ -284,9 +284,8 @@ namespace FzLib.Cryptography
 
         public static Aes SetStringKey(this Aes manager, byte[] salt, string key, int iterations = 100000)
         {
-            using var deriveBytes = new Rfc2898DeriveBytes(key, salt, iterations,
-                HashAlgorithmName.SHA256);
-            manager.Key = deriveBytes.GetBytes(manager.KeySize / 8);
+            manager.Key = Rfc2898DeriveBytes.Pbkdf2(key, salt, iterations, HashAlgorithmName.SHA256,
+                manager.KeySize / 8);
             return manager;
         }
 

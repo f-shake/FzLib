@@ -2,6 +2,6 @@
     <PropertyGroup>
         <Nullable>disable</Nullable>
         <FzLibVersion>3.4.0-rc.3</FzLibVersion>
-        <AvaloniaVersion>12.0.5</AvaloniaVersion>
+        <AvaloniaVersion>12.2.0</AvaloniaVersion>
     </PropertyGroup>
 </Project>

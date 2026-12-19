@@ -73,3 +73,14 @@ FzLib是一套本人开发过程中逐渐形成的工具库，包含数据、IO�
 
 - [FzLib文档](Assets/doc_FzLib.md)
 - [FzLib.Avalonia文档](Assets/doc_FzLib_Avalonia.md)
+
+## AI修改声明
+
+本仓库中以下代码文件由AI修改过：
+
+- `FzLib/Cryptography/AesExtension.cs`
+- `FzLib.Avalonia/Controls/Windows/ExtendedWindow.cs`
+- `FzLib.Avalonia/Dialogs/Containers/WindowDialogContainer.cs`
+- `FzLib.Avalonia/Styles/ExtendedWindowThemes.axaml`
+
+本仓库中由AI新增的代码文件：无。
