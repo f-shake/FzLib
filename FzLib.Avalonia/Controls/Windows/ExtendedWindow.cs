@@ -14,6 +14,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using Avalonia.Styling;
 using Avalonia.VisualTree;
 using Avalonia.Controls.Chrome;
 using Avalonia.LogicalTree;
@@ -73,6 +74,11 @@ public abstract class ExtendedWindow : Window
 
     private const int DwmNcRenderingPolicy = 2;
 
+    private const int DwmwaUseImmersiveDarkMode = 20;
+
+    // Windows 10 1809/1903使用旧编号，2004起改为20。
+    private const int DwmwaUseImmersiveDarkModeFallback = 19;
+
     private const uint WmNcHitTest = 0x0084;
 
     //private Border bdBorder;
@@ -94,6 +100,7 @@ public abstract class ExtendedWindow : Window
 
     public ExtendedWindow()
     {
+        ActualThemeVariantChanged += OnActualThemeVariantChanged;
         if (OperatingSystem.IsWindows() && !OperatingSystem.IsWindowsVersionAtLeast(10))
         {
             // Windows 7/8的DWM仍会绘制Aero边框，移除原生装饰，改由模板绘制圆角边框。
@@ -206,6 +213,7 @@ public abstract class ExtendedWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        ActualThemeVariantChanged -= OnActualThemeVariantChanged;
         if (wndProcHookCallback != null)
         {
             Win32Properties.RemoveWndProcHookCallback(this, wndProcHookCallback);
@@ -218,6 +226,7 @@ public abstract class ExtendedWindow : Window
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        UpdateNativeFrameTheme();
         DisableLegacyWindowsDwmFrame();
         if (UseCustomChrome() && wndProcHookCallback == null)
         {
@@ -297,6 +306,34 @@ public abstract class ExtendedWindow : Window
             DwmSetWindowAttribute(handle, DwmNcRenderingPolicy, ref policy, sizeof(int));
         }
     }
+
+    private void OnActualThemeVariantChanged(object sender, EventArgs e)
+    {
+        UpdateNativeFrameTheme();
+    }
+
+    private void UpdateNativeFrameTheme()
+    {
+        if (!OperatingSystem.IsWindows() || IsClosed || !OperatingSystem.IsWindowsVersionAtLeast(10, build: 17763))
+        {
+            return;
+        }
+
+        IntPtr handle = TryGetPlatformHandle()?.Handle ?? IntPtr.Zero;
+        if (handle == IntPtr.Zero)
+        {
+            return;
+        }
+
+        // Windows 10不会像Windows 11那样由Avalonia同步原生框主题；不设置时，
+        // 最小化动画会露出系统浅色顶边，在暗色窗口中形成白线。
+        int useDarkMode = (PlatformThemeVariant?)ActualThemeVariant == PlatformThemeVariant.Dark ? 1 : 0;
+        int attribute = OperatingSystem.IsWindowsVersionAtLeast(10, build: 18985)
+            ? DwmwaUseImmersiveDarkMode
+            : DwmwaUseImmersiveDarkModeFallback;
+        DwmSetWindowAttribute(handle, attribute, ref useDarkMode, sizeof(int));
+    }
+
     private IntPtr OnLegacyWindowsWndProcHook(IntPtr hWnd, uint message, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
         if (message != WmNcHitTest || !IsResizeGripVisible || !GetWindowRect(hWnd, out Win32Rect rect))

@@ -4,6 +4,7 @@ using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
 using System;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using System.Threading.Tasks;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting.Unicode;
@@ -13,6 +14,8 @@ namespace FzLib.Avalonia.Controls;
 
 public partial class WindowButtons : TemplatedControl
 {
+    private const int SwMinimize = 6;
+
     public static readonly StyledProperty<double> CornerRadiusWidthProperty =
         AvaloniaProperty.Register<WindowButtons, double>(nameof(CornerRadiusWidth));
 
@@ -150,13 +153,37 @@ public partial class WindowButtons : TemplatedControl
     {
         if (TopLevel.GetTopLevel(this) is Window win)
         {
-            win.WindowState = win.WindowState == WindowState.Minimized ? WindowState.Normal : WindowState.Minimized;
+            if (OperatingSystem.IsWindows() && win.TryGetPlatformHandle()?.Handle is { } hwnd && hwnd != IntPtr.Zero)
+            {
+                if (win.WindowState == WindowState.Minimized)
+                {
+                    win.WindowState = WindowState.Normal;
+                }
+                else
+                {
+                    // 直接使用系统命令，避免Avalonia在设置WindowState时重新开启DWM非客户区，
+                    // 导致最小化动画露出Windows 10的原生窗口框。
+                    ShowWindow(hwnd, SwMinimize);
+                    // Win32平台通过WindowState设置器缓存再次显示窗口时的状态；
+                    // 原生最小化后补一次同值赋值，避免隐藏后再次显示时恢复成最小化前的状态。
+                    win.WindowState = WindowState.Minimized;
+                }
+            }
+            else
+            {
+                win.WindowState = win.WindowState == WindowState.Minimized
+                    ? WindowState.Normal
+                    : WindowState.Minimized;
+            }
         }
         else
         {
             throw new NotSupportedException("TopLevel必须是Window");
         }
     }
+
+    [DllImport("user32.dll")]
+    private static extern bool ShowWindow(IntPtr hWnd, int nCmdShow);
 
     private void ResizeButton_Click(object sender, RoutedEventArgs e)
     {
